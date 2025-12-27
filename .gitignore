@@ -3,3 +3,7 @@ backend/.venv
 backend/.env
 *__pycache__/
 *.pyc
+.DS_Store
+.vscode/
+.env
+.idea/
