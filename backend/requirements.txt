@@ -1,0 +1,25 @@
+--extra-index-url https://download.pytorch.org/
+# Core API
+fastapi
+uvicorn[standard]
+pydantic
+python-multipart
+
+# Video & image processing
+opencv-python
+numpy
+scipy
+
+# ML / CV
+torch
+torchvision
+torchaudio
+ultralytics
+
+# Utilities
+tqdm
+loguru
+python-dotenv
+
+# Geometry / IO
+open3d

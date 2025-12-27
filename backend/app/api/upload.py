@@ -1,0 +1,37 @@
+from fastapi import APIRouter, UploadFile, File, BackgroundTasks
+from app.core.config import DATA_ROOT
+from pathlib import Path
+from app.core.job_manager import create_job
+from app.core.pipeline import run_pipeline
+from app.core.logger import get_logger
+
+router = APIRouter()
+logger = get_logger()
+
+@router.post("/")
+async def upload_video(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...)
+):
+    job = create_job()
+
+    job_dir = DATA_ROOT / "jobs" / job.job_id / "input"
+    job_dir.mkdir(parents=True, exist_ok=True)
+    video_path = job_dir / "video.mp4"
+
+    with open(video_path, "wb") as f:
+        content = await file.read()
+        f.write(content)
+        f.flush()
+
+    import time
+    time.sleep(0.1)
+    
+    background_tasks.add_task(run_pipeline, job.job_id)
+
+    logger.info(f"Job {job.job_id} queued")
+
+    return {
+        "job_id": job.job_id,
+        "status": "PENDING"
+    }
