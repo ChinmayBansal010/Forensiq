@@ -1,11 +1,15 @@
 from pathlib import Path
+import json
+
 from app.core.config import DATA_ROOT
 from app.core.job_manager import update_status
 from app.pipelines.frame_extract.extract import extract_frames
 from app.core.logger import get_logger
 from app.utils.video import normalize_video
 from app.pipelines.sfm.run_sfm import run_colmap_sfm
-
+from app.pipelines.sfm.parse_output import build_scene_json
+from app.pipelines.detection.run_detection import run_detection_and_projection
+from app.pipelines.tracking.trajectories import associate_events_to_trajectories
 logger = get_logger()
 
 def run_pipeline(job_id: str):
@@ -30,13 +34,34 @@ def run_pipeline(job_id: str):
         
         logger.info(f"Starting SfM for job {job_id}")
 
-        run_colmap_sfm(
+        best_model_dir = run_colmap_sfm(
             image_dir=frames_dir,
             output_dir=job_dir / "recon"
         )
+        
+        if not best_model_dir.exists():
+            raise RuntimeError("Selected sparse model does not exist")
+        
+        scene_path = build_scene_json(
+            model_dir=best_model_dir,
+            out_path=job_dir / "results" / "scene.json"
+        )
+        
+        events_path = run_detection_and_projection(
+            frames_dir=job_dir / "frames",
+            scene_json_path=scene_path,
+            output_path=job_dir / "results" / "events.json"
+        )
+        
+        with open(events_path, "r") as f:
+            events = json.load(f)
 
+        trajectories = associate_events_to_trajectories(events)
 
-        # Next stages will be added here
+        traj_path = job_dir / "results" / "trajectories.json"
+        with open(traj_path, "w") as f:
+            json.dump(trajectories, f, indent=2)
+            
         update_status(job_id, "COMPLETED")
 
     except Exception as e:

@@ -1,7 +1,8 @@
 import cv2
 from pathlib import Path
-from app.pipelines.frame_extract.sampler import should_sample
 from app.core.logger import get_logger
+from app.pipelines.frame_extract.sampler import should_sample
+from app.pipelines.frame_extract.filter import is_blurry
 
 logger = get_logger()
 
@@ -29,6 +30,7 @@ def extract_frames(
 
     frame_idx = 0
     saved = 0
+    
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -38,6 +40,13 @@ def extract_frames(
             break
 
         if should_sample(frame_idx, fps, target_fps):
+            blurry, score = is_blurry(frame)
+
+            if blurry:
+                dropped_blur += 1
+                frame_idx += 1
+                continue
+
             frame_name = f"frame_{saved:05d}.jpg"
             frame_path = output_dir / frame_name
             cv2.imwrite(str(frame_path), frame)
@@ -51,4 +60,12 @@ def extract_frames(
 
     cap.release()
     logger.info(f"Extracted {saved} frames")
+    expected_frames = int((total_frames / fps) * target_fps)
+
+    if saved < expected_frames * 0.6:
+        logger.warning(
+            f"Too many frames filtered: kept {saved}/{expected_frames}. "
+            "Consider lowering blur threshold."
+        )
+        
     return saved
