@@ -10,9 +10,9 @@ def normalize_video(
     fps: int = 30
 ):
     output_path.parent.mkdir(parents=True, exist_ok=True)
-
+    ffmpeg_exe = r"C:\tools\ffmpeg\bin\ffmpeg.exe"
     cmd = [
-        "ffmpeg",
+        ffmpeg_exe,
         "-y",
         "-i", str(input_path),
         "-c:v", "libx264",

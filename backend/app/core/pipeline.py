@@ -44,7 +44,7 @@ def run_pipeline(job_id: str):
         
         scene_path = build_scene_json(
             model_dir=best_model_dir,
-            out_path=job_dir / "results" / "scene.json"
+            output_path=job_dir / "results" / "scene.json"
         )
         
         events_path = run_detection_and_projection(

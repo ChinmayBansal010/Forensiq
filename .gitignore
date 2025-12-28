@@ -7,3 +7,5 @@ backend/.env
 .vscode/
 .env
 .idea/
+
+yolov8n.pt

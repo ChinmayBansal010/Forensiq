@@ -21,10 +21,10 @@ def run_colmap_sfm(
             "Need at least 20 well-overlapping frames."
         )
 
-    colmap = shutil.which("colmap")
-    if colmap is None:
-        raise RuntimeError("COLMAP not found in PATH")
-
+    # colmap = shutil.which("colmap")
+    # if colmap is None:
+    #     raise RuntimeError("COLMAP not found in PATH")
+    colmap = r"C:\tools\colmap\bin\colmap.exe"
     database_path = output_dir / "database.db"
     sparse_dir = output_dir / "sparse"
 
@@ -41,7 +41,6 @@ def run_colmap_sfm(
         "--database_path", str(database_path),
         "--image_path", str(image_dir),
         "--ImageReader.single_camera", "1",
-        "--ImageReader.max_image_size", "1600"
     ], stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True

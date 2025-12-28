@@ -1,4 +1,4 @@
---extra-index-url https://download.pytorch.org/
+--extra-index-url https://download.pytorch.org/whl/cu126
 # Core API
 fastapi
 uvicorn[standard]

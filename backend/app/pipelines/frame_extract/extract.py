@@ -30,6 +30,7 @@ def extract_frames(
 
     frame_idx = 0
     saved = 0
+    dropped_blur = 0
     
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -42,10 +43,10 @@ def extract_frames(
         if should_sample(frame_idx, fps, target_fps):
             blurry, score = is_blurry(frame)
 
-            if blurry:
-                dropped_blur += 1
-                frame_idx += 1
-                continue
+            # if blurry:
+            #     dropped_blur += 1
+            #     frame_idx += 1
+            #     continue
 
             frame_name = f"frame_{saved:05d}.jpg"
             frame_path = output_dir / frame_name
