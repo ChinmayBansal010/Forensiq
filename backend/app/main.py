@@ -10,6 +10,7 @@ app = FastAPI(
     version="0.1.0",
 )
 
+# routes
 app.include_router(upload.router, prefix="/upload", tags=["Upload"])
 app.include_router(status.router, prefix="/status", tags=["Status"])
 app.include_router(results.router, prefix="/results", tags=["Results"])
