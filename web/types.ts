@@ -1,0 +1,55 @@
+export interface SceneCamera {
+  width: number;
+  height: number;
+  fx: number;
+  fy: number;
+  cx: number;
+  cy: number;
+  model: string;
+}
+
+export interface FrameData {
+  image: string;
+  rotation: number[][]; // 3x3 matrix
+  translation: number[]; // [x, y, z]
+}
+
+export interface ScenePoint {
+  xyz: [number, number, number];
+  track_len: number;
+  error: number;
+}
+
+export interface SceneData {
+  camera: SceneCamera;
+  frames: FrameData[];
+  points: ScenePoint[];
+}
+
+export interface TrajectoryPoint {
+  frame: number;
+  xyz: [number, number, number];
+  error: number;
+}
+
+export interface Trajectory {
+  id: string;
+  class: string;
+  confidence: number;
+  points: TrajectoryPoint[];
+}
+
+export interface TimelineEvent {
+  time: number;
+  type: 'enter' | 'move' | 'exit';
+  trajectory: string;
+  class?: string;
+  distance?: number;
+}
+
+export interface AppState {
+  currentFrame: number;
+  isPlaying: boolean;
+  selectedTrajectoryId: string | null;
+  totalFrames: number;
+}
