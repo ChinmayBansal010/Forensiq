@@ -18,19 +18,29 @@ def run_detection_and_projection(
     frames = scene["frames"]
     sparse_points = scene["points"]
 
-    detector = ObjectDetector()
+    detector = ObjectDetector(conf_threshold=0.55)
 
-    events = []
+    # --- Collect frame paths ---
+    frame_map = {}
+    image_paths = []
 
-    # --- Loop over frames ---
     for frame_data in frames:
         image_name = frame_data["image"]
         frame_path = frames_dir / image_name
 
-        if not frame_path.exists():
-            continue
+        if frame_path.exists():
+            image_paths.append(str(frame_path))
+            frame_map[str(frame_path)] = frame_data
 
-        detections = detector.detect(str(frame_path))
+    # --- Batch detection ---
+    batch_results = detector.detect_batch(image_paths)
+
+    events = []
+
+    # --- Projection loop ---
+    for img_path, detections in batch_results.items():
+        frame_data = frame_map[img_path]
+        image_name = frame_data["image"]
 
         for det in detections:
             projected = project_detection_to_3d(
@@ -51,6 +61,7 @@ def run_detection_and_projection(
                 "error": projected["error"]
             })
 
+    # --- Save output ---
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w") as f:
         json.dump(events, f, indent=2)
