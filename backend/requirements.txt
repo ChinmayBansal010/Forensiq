@@ -21,5 +21,8 @@ tqdm
 loguru
 python-dotenv
 
+# Firebase
+firebase-admin
+
 # Geometry / IO
 open3d

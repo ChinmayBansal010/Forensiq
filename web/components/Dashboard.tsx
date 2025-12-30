@@ -1,49 +1,161 @@
-import React, { useRef, useState } from 'react';
-import { UploadCloud, FileVideo, Plus, Clock, ChevronRight } from 'lucide-react';
+import React, { useRef, useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  UploadCloud,
+  FileVideo,
+  Plus,
+  Clock,
+  ChevronRight,
+} from "lucide-react";
+import { db, auth } from "../firebase";
+import {
+  collection,
+  doc,
+  setDoc,
+  serverTimestamp,
+  onSnapshot,
+  query,
+  orderBy,
+} from "firebase/firestore";
 
-interface DashboardProps {
-  onUploadStart: (file: File) => void;
-  onSelectProject: () => void; // For demo purposes to open "existing" project
+const API_BASE =
+  import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+
+interface JobMeta {
+  job_id: string;
+  filename: string;
+  status: string;
+  stage?: string;
+  created_at?: any;
 }
 
-const Dashboard: React.FC<DashboardProps> = ({ onUploadStart, onSelectProject }) => {
+const Dashboard: React.FC = () => {
+  const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      onUploadStart(e.target.files[0]);
+  const [isDragging, setIsDragging] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [jobs, setJobs] = useState<JobMeta[]>([]);
+
+  // ---------------------------
+  // Fetch previous jobs
+  // ---------------------------
+  useEffect(() => {
+    const user = auth.currentUser;
+    if (!user) return;
+
+    const q = query(
+      collection(db, "users", user.uid, "jobs"),
+      orderBy("created_at", "desc")
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const liveJobs = snapshot.docs.map(
+        (doc) => doc.data() as JobMeta
+      );
+      setJobs(liveJobs);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  // ---------------------------
+  // Upload
+  // ---------------------------
+  const uploadVideo = async (file: File) => {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) throw new Error("Not authenticated");
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const res = await fetch(`${API_BASE}/upload`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    });
+
+    if (!res.ok) {
+      throw new Error("Upload failed");
+    }
+
+    return await res.json();
+  };
+
+  const handleFile = async (file: File) => {
+    try {
+      setUploading(true);
+      setError(null);
+
+      const result = await uploadVideo(file);
+      const user = auth.currentUser;
+
+      if (user) {
+        await setDoc(
+          doc(collection(db, "users", user.uid, "jobs"), result.job_id),
+          {
+            job_id: result.job_id,
+            filename: file.name,
+            status: "PROCESSING",
+            created_at: serverTimestamp(),
+          }
+        );
+      }
+
+      // Move to processing page
+      navigate(`/processing/${result.job_id}`);
+
+    } catch (err) {
+      console.error(err);
+      setError("Failed to upload video. Please try again.");
+    } finally {
+      setUploading(false);
     }
   };
 
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = () => {
-    setIsDragging(false);
+  // ---------------------------
+  // Drag + Input handlers
+  // ---------------------------
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files?.[0]) {
+      handleFile(e.target.files[0]);
+    }
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      onUploadStart(e.dataTransfer.files[0]);
+
+    if (!uploading && e.dataTransfer.files?.[0]) {
+      handleFile(e.dataTransfer.files[0]);
     }
   };
 
+  // ---------------------------
+  // Render
+  // ---------------------------
   return (
     <div className="min-h-screen bg-[#0f172a] pt-20 px-6">
       <div className="max-w-6xl mx-auto">
         <header className="mb-8 flex justify-between items-end">
           <div>
             <h1 className="text-3xl font-bold text-white">Dashboard</h1>
-            <p className="text-slate-400 mt-1">Manage your reconstruction projects</p>
+            <p className="text-slate-400 mt-1">
+              Manage your reconstruction projects
+            </p>
           </div>
-          <button 
+
+          <button
+            disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
-            className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg flex items-center gap-2 font-medium transition-colors"
+            className={`px-4 py-2 rounded-lg flex items-center gap-2 font-medium transition-colors
+              ${
+                uploading
+                  ? "bg-slate-700 cursor-not-allowed"
+                  : "bg-blue-600 hover:bg-blue-500 text-white"
+              }`}
           >
             <Plus size={18} />
             New Project
@@ -51,31 +163,54 @@ const Dashboard: React.FC<DashboardProps> = ({ onUploadStart, onSelectProject })
         </header>
 
         {/* Upload Area */}
-        <div 
+        <div
           className={`
-            border-2 border-dashed rounded-2xl p-12 text-center transition-all cursor-pointer mb-10
-            ${isDragging ? 'border-blue-500 bg-blue-900/10' : 'border-slate-700 bg-slate-900/50 hover:border-slate-600'}
+            border-2 border-dashed rounded-2xl p-12 text-center transition-all mb-10
+            ${uploading ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}
+            ${
+              isDragging
+                ? "border-blue-500 bg-blue-900/10"
+                : "border-slate-700 bg-slate-900/50 hover:border-slate-600"
+            }
           `}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!uploading) setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
-          onClick={() => fileInputRef.current?.click()}
+          onClick={() => !uploading && fileInputRef.current?.click()}
         >
-          <input 
-            type="file" 
-            ref={fileInputRef} 
-            className="hidden" 
+          <input
+            type="file"
+            ref={fileInputRef}
+            className="hidden"
             accept="video/*"
             onChange={handleFileChange}
+            disabled={uploading}
           />
+
           <div className="w-16 h-16 bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4 text-blue-400">
             <UploadCloud size={32} />
           </div>
-          <h3 className="text-xl font-semibold text-white mb-2">Upload Video for Reconstruction</h3>
+
+          <h3 className="text-xl font-semibold text-white mb-2">
+            Upload Video for Reconstruction
+          </h3>
+
           <p className="text-slate-400 max-w-md mx-auto">
-            Drag and drop your video file here, or click to browse. 
-            Supported formats: MP4, MOV (Max 500MB).
+            Drag and drop your video file here, or click to browse.
           </p>
+
+          {uploading && (
+            <p className="mt-4 text-blue-400 font-medium">
+              Uploading and starting reconstruction…
+            </p>
+          )}
+
+          {error && (
+            <p className="mt-4 text-red-400 font-medium">{error}</p>
+          )}
         </div>
 
         {/* Recent Projects */}
@@ -83,50 +218,45 @@ const Dashboard: React.FC<DashboardProps> = ({ onUploadStart, onSelectProject })
           <Clock size={20} className="text-slate-400" />
           Recent Projects
         </h2>
-        
+
         <div className="grid gap-4">
-          {/* Demo Project Item */}
-          <div 
-            onClick={onSelectProject}
-            className="group bg-slate-900 border border-slate-800 p-4 rounded-xl flex items-center justify-between cursor-pointer hover:border-blue-500/50 transition-all"
-          >
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-indigo-900/30 rounded-lg flex items-center justify-center text-indigo-400">
-                <FileVideo size={24} />
-              </div>
-              <div>
-                <h4 className="text-white font-medium group-hover:text-blue-400 transition-colors">Downtown_Street_Scene_001.mp4</h4>
-                <div className="flex gap-4 text-xs text-slate-500 mt-1">
-                  <span>Processed 2 hours ago</span>
-                  <span>•</span>
-                  <span>1080p · 30fps</span>
-                  <span>•</span>
-                  <span className="text-green-400">Ready to View</span>
+          {jobs.length === 0 && (
+            <p className="text-slate-500 text-sm">No projects yet</p>
+          )}
+
+          {jobs.map((job) => (
+            <div
+              key={job.job_id}
+              onClick={() => navigate(`/viewer/${job.job_id}`)}
+              className="group bg-slate-900 border border-slate-800 p-4 rounded-xl flex items-center justify-between cursor-pointer hover:border-blue-500/50 transition-all"
+            >
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 bg-indigo-900/30 rounded-lg flex items-center justify-center text-indigo-400">
+                  <FileVideo size={24} />
+                </div>
+                <div>
+                  <h4 className="text-white font-medium group-hover:text-blue-400 transition-colors">
+                    {job.filename}
+                  </h4>
+                  <div className="text-xs text-slate-500 mt-1">
+                    Status: <span className="text-blue-400">{job.status}</span>
+                    {job.stage && (
+                      <>
+                        {" • "}
+                        <span className="text-violet-400">
+                          {job.stage.replace("_", " ")}
+                        </span>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
+              <ChevronRight
+                size={20}
+                className="text-slate-500 group-hover:translate-x-1 transition-transform"
+              />
             </div>
-            <div className="text-slate-500 group-hover:translate-x-1 transition-transform">
-              <ChevronRight size={20} />
-            </div>
-          </div>
-
-           {/* Placeholder Projects */}
-           <div className="group bg-slate-900 border border-slate-800 p-4 rounded-xl flex items-center justify-between opacity-60">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-slate-800 rounded-lg flex items-center justify-center text-slate-500">
-                <FileVideo size={24} />
-              </div>
-              <div>
-                <h4 className="text-slate-300 font-medium">Indoor_Room_Scan.mov</h4>
-                <div className="flex gap-4 text-xs text-slate-600 mt-1">
-                  <span>Processed yesterday</span>
-                  <span>•</span>
-                  <span>4k · 60fps</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
+          ))}
         </div>
       </div>
     </div>

@@ -1,218 +1,140 @@
-import React, { useMemo, useRef, useEffect } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { PerspectiveCamera, Line, Sphere, OrbitControls } from '@react-three/drei';
+import React, { useMemo, useEffect } from 'react';
+import { Canvas, useThree } from '@react-three/fiber';
+import { PerspectiveCamera, Line, Sphere } from '@react-three/drei';
 import * as THREE from 'three';
-import { SceneData, Trajectory, TrajectoryPoint } from '../types';
+import { SceneData, Trajectory } from '../types';
 
-// Fix for missing R3F types in the JSX namespace
-declare global {
-  namespace JSX {
-    interface IntrinsicElements {
-      points: any;
-      pointsMaterial: any;
-      group: any;
-      meshStandardMaterial: any;
-      ambientLight: any;
-      pointLight: any;
-      gridHelper: any;
-      axesHelper: any;
-    }
-  }
-}
+/* ----------------- Camera Math ----------------- */
 
-// --- Math Utilities for Camera ---
-
-const calculateFOV = (height: number, fx: number): number => {
-  // fov = 2 * atan(height / (2 * fx)) in radians, convert to degrees
-  return 2 * Math.atan(height / (2 * fx)) * (180 / Math.PI);
+// Vertical FOV from fy (COLMAP intrinsics)
+const calculateVerticalFOV = (height: number, fy: number): number => {
+  return 2 * Math.atan(height / (2 * fy)) * (180 / Math.PI);
 };
 
-const getCameraPose = (rotation: number[][], translation: number[]) => {
-  // Input: Rwc (World -> Camera) and t (World -> Camera)
-  // Need: Rcw (Camera -> World) and C (Camera Center)
-  
-  // 1. Convert nested array to Matrix3
-  const Rwc = new THREE.Matrix3();
-  Rwc.set(
-    rotation[0][0], rotation[0][1], rotation[0][2],
-    rotation[1][0], rotation[1][1], rotation[1][2],
-    rotation[2][0], rotation[2][1], rotation[2][2]
+// Convert COLMAP pose → Three.js pose
+const getCameraPose = (Rwc: number[][], t: number[]) => {
+  const R = new THREE.Matrix3().set(
+    Rwc[0][0], Rwc[0][1], Rwc[0][2],
+    Rwc[1][0], Rwc[1][1], Rwc[1][2],
+    Rwc[2][0], Rwc[2][1], Rwc[2][2]
   );
 
-  // 2. Rcw = Transpose(Rwc)
-  const Rcw = Rwc.clone().transpose();
+  const Rcw = R.clone().transpose();
+  const tVec = new THREE.Vector3(...t);
 
-  // 3. t Vector
-  const t = new THREE.Vector3(translation[0], translation[1], translation[2]);
+  // Camera center
+  const C = tVec.clone().applyMatrix3(Rcw).negate();
 
-  // 4. C = -Rcw * t
-  const C = t.clone().applyMatrix3(Rcw).negate();
+  // Convert to Matrix4
+  const rot4 = new THREE.Matrix4().setFromMatrix3(Rcw);
 
-  return { position: C, rotationMatrix: Rcw };
+  // COLMAP → Three.js axis fix (flip Z)
+  const axisFix = new THREE.Matrix4().makeScale(1, 1, -1);
+  rot4.multiply(axisFix);
+
+  const quat = new THREE.Quaternion().setFromRotationMatrix(rot4);
+
+  return { position: C, quaternion: quat };
 };
 
-// --- Sub-Components ---
+/* ----------------- Scene Components ----------------- */
 
 const ScenePoints = ({ points }: { points: SceneData['points'] }) => {
   const geometry = useMemo(() => {
     const geo = new THREE.BufferGeometry();
-    const vertices = new Float32Array(points.length * 3);
-    const colors = new Float32Array(points.length * 3);
-    const colorObj = new THREE.Color();
+    const pos = new Float32Array(points.length * 3);
+    const col = new Float32Array(points.length * 3);
+    const c = new THREE.Color();
 
-    points.forEach((pt, i) => {
-      vertices[i * 3] = pt.xyz[0];
-      vertices[i * 3 + 1] = pt.xyz[1];
-      vertices[i * 3 + 2] = pt.xyz[2];
-
-      // Map error to color (Green low error -> Red high error)
-      const intensity = Math.min(1, Math.max(0, pt.error * 2)); // simple scaling
-      colorObj.setHSL(0.3 - intensity * 0.3, 1, 0.5);
-      
-      colors[i * 3] = colorObj.r;
-      colors[i * 3 + 1] = colorObj.g;
-      colors[i * 3 + 2] = colorObj.b;
+    points.forEach((p, i) => {
+      pos.set(p.xyz, i * 3);
+      const e = Math.min(1, p.error * 2);
+      c.setHSL(0.3 - 0.3 * e, 1, 0.5);
+      col.set([c.r, c.g, c.b], i * 3);
     });
 
-    geo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return geo;
   }, [points]);
 
   return (
     <points geometry={geometry}>
-      <pointsMaterial size={0.05} vertexColors sizeAttenuation={true} />
+      <pointsMaterial size={0.04} vertexColors />
     </points>
   );
 };
 
-const TrajectoryVisualizer = ({ 
-  trajectories, 
-  currentFrame, 
-  selectedId 
-}: { 
-  trajectories: Trajectory[], 
-  currentFrame: number, 
-  selectedId: string | null 
+const TrajectoryVisualizer = ({
+  trajectories,
+  currentFrame,
+  selectedId
+}: {
+  trajectories: Trajectory[];
+  currentFrame: number;
+  selectedId: string | null;
 }) => {
-  
-  // Deterministic color generation based on string ID
-  const getColor = (id: string) => {
-    let hash = 0;
-    for (let i = 0; i < id.length; i++) {
-      hash = id.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    const c = (hash & 0x00FFFFFF).toString(16).toUpperCase();
-    return '#' + '00000'.substring(0, 6 - c.length) + c;
-  };
-
   return (
-    <group>
-      {trajectories.map((traj) => {
-        const isSelected = selectedId === traj.id;
-        const color = isSelected ? '#ffffff' : getColor(traj.id);
-        const opacity = isSelected ? 1 : 0.6;
-        
-        // Filter points up to current frame for path drawing (history)
-        // Or show full path? Prompt implies "Objects appear, move..."
-        // Let's show the path available so far in the data, but highlight current position
-        
-        const validPoints = traj.points.filter(p => p.frame <= currentFrame);
-        if (validPoints.length === 0) return null;
+    <>
+      {trajectories.map(traj => {
+        const visible = traj.points.filter(p => p.frame <= currentFrame);
+        if (!visible.length) return null;
 
-        const pathPoints = validPoints.map(p => new THREE.Vector3(...p.xyz));
-        
-        // Current position (if active in this frame)
-        const currentPoint = traj.points.find(p => p.frame === currentFrame);
+        const color = selectedId === traj.id ? '#ffffff' : '#4da3ff';
+        const path = visible.map(p => new THREE.Vector3(...p.xyz));
+        const current = traj.points.find(p => p.frame === currentFrame);
 
         return (
           <group key={traj.id}>
-            {/* Trajectory Path Line */}
-            {pathPoints.length > 1 && (
-              <Line 
-                points={pathPoints} 
-                color={color} 
-                lineWidth={isSelected ? 3 : 1} 
-                transparent 
-                opacity={opacity} 
-              />
-            )}
-
-            {/* Current Position Sphere */}
-            {currentPoint && (
-              <Sphere 
-                position={currentPoint.xyz} 
-                args={[Math.max(0.05, currentPoint.error), 16, 16]} // Size prop to error
-              >
-                <meshStandardMaterial 
-                  color={color} 
-                  emissive={color}
-                  emissiveIntensity={0.5}
-                  transparent
-                  opacity={isSelected ? 0.9 : 0.7}
-                />
+            {path.length > 1 && <Line points={path} color={color} />}
+            {current && (
+              <Sphere position={current.xyz} args={[0.06, 16, 16]}>
+                <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.4} />
               </Sphere>
             )}
           </group>
         );
       })}
-    </group>
+    </>
   );
 };
 
-const CameraController = ({ 
-  frames, 
-  currentFrame, 
-  intrinsics 
-}: { 
-  frames: SceneData['frames'], 
-  currentFrame: number,
-  intrinsics: SceneData['camera']
+const CameraAnimator = ({
+  frames,
+  currentFrame,
+  cameraIntrinsics
+}: {
+  frames: SceneData['frames'];
+  currentFrame: number;
+  cameraIntrinsics: SceneData['camera'];
 }) => {
   const { camera } = useThree();
-  
+
   useEffect(() => {
-    // Safety check for frame index
-    if (!frames || frames.length === 0) return;
-    const safeIndex = Math.min(Math.max(0, currentFrame), frames.length - 1);
-    const frameData = frames[safeIndex];
+    const idx = Math.min(currentFrame, frames.length - 1);
+    const f = frames[idx];
+    if (!f) return;
 
-    if (!frameData) return;
+    const { position, quaternion } = getCameraPose(f.rotation, f.translation);
 
-    // Calculate Pose
-    const { position, rotationMatrix } = getCameraPose(frameData.rotation, frameData.translation);
-
-    // Update ThreeJS Camera
     camera.position.copy(position);
-    
-    // Set Rotation from Matrix3 (convert to Matrix4 first)
-    const rotMat4 = new THREE.Matrix4();
-    rotMat4.setFromMatrix3(rotationMatrix);
-    
-    // We need to be careful with coordinate systems. 
-    // Assuming standard CV -> GL conversion isn't needed beyond the R transpose provided in prompt.
-    // However, ThreeJS cameras look down -Z. 
-    // We apply the rotation directly to the camera object via quaternion.
-    const quaternion = new THREE.Quaternion();
-    quaternion.setFromRotationMatrix(rotMat4);
     camera.quaternion.copy(quaternion);
-
     camera.updateMatrixWorld();
-
   }, [currentFrame, frames, camera]);
 
-  // Set FOV once
   useEffect(() => {
     if (camera instanceof THREE.PerspectiveCamera) {
-      camera.fov = calculateFOV(intrinsics.height, intrinsics.fx);
+      camera.fov = calculateVerticalFOV(cameraIntrinsics.height, cameraIntrinsics.fy);
+      camera.near = 0.05;
+      camera.far = 1000;
       camera.updateProjectionMatrix();
     }
-  }, [camera, intrinsics]);
+  }, [camera, cameraIntrinsics]);
 
   return null;
 };
 
-// --- Main Scene Viewer Component ---
+/* ----------------- Main Viewer ----------------- */
 
 interface SceneViewerProps {
   sceneData: SceneData;
@@ -221,54 +143,36 @@ interface SceneViewerProps {
   selectedTrajectoryId: string | null;
 }
 
-const SceneViewer: React.FC<SceneViewerProps> = ({ 
-  sceneData, 
-  trajectories, 
+const SceneViewer: React.FC<SceneViewerProps> = ({
+  sceneData,
+  trajectories,
   currentFrame,
   selectedTrajectoryId
 }) => {
   return (
-    <div className="w-full h-full bg-black relative">
+    <div className="w-full h-full bg-black">
       <Canvas>
-        <PerspectiveCamera makeDefault near={0.1} far={1000} />
-        
-        <ambientLight intensity={0.2} />
-        <pointLight position={[10, 10, 10]} intensity={0.5} />
-        
-        {/* Render Sparse Point Cloud */}
+        <PerspectiveCamera makeDefault />
+        <ambientLight intensity={0.3} />
+        <pointLight position={[10, 10, 10]} />
+
         <ScenePoints points={sceneData.points} />
 
-        {/* Render Trajectories */}
-        <TrajectoryVisualizer 
-          trajectories={trajectories} 
-          currentFrame={currentFrame} 
-          selectedId={selectedTrajectoryId} 
-        />
-
-        {/* Animate Camera */}
-        <CameraController 
-          frames={sceneData.frames} 
+        <TrajectoryVisualizer
+          trajectories={trajectories}
           currentFrame={currentFrame}
-          intrinsics={sceneData.camera}
+          selectedId={selectedTrajectoryId}
         />
 
-        {/* Grid for reference */}
-        <gridHelper args={[20, 20, 0x333333, 0x111111]} position={[0, -2, 0]} />
-        <axesHelper args={[1]} /> 
+        <CameraAnimator
+          frames={sceneData.frames}
+          currentFrame={currentFrame}
+          cameraIntrinsics={sceneData.camera}
+        />
 
-        {/* Allow orbital override if paused? 
-            The prompt implies "Camera moves through reconstructed space" based on timeline.
-            Strictly following prompt: "Animate camera pose based on timeline slider".
-            OrbitControls might fight with this. Leaving it out for strict compliance 
-            or enabling it only when 'detached' which isn't in spec. 
-            I will omit OrbitControls to ensure the camera strictly follows the solved path.
-        */}
+        <gridHelper args={[40, 40]} position={[0, -2, 0]} />
+        <axesHelper args={[1]} />
       </Canvas>
-      
-      <div className="absolute top-4 left-4 text-white text-xs opacity-50 pointer-events-none">
-        <p>R3F Viewport</p>
-        <p>Resolution: {sceneData.camera.width}x{sceneData.camera.height}</p>
-      </div>
     </div>
   );
 };

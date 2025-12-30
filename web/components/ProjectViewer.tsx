@@ -1,142 +1,203 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import SceneViewer from './SceneViewer';
-import TimelineSlider from './TimelineSlider';
-import EventList from './EventList';
-import InfoPanel from './InfoPanel';
-import { loadData } from '../services/dataService';
-import { SceneData, Trajectory, TimelineEvent } from '../types';
-import { Loader2, AlertCircle, ArrowLeft } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from "react";
+import SceneViewer from "./SceneViewer";
+import TimelineSlider from "./TimelineSlider";
+import EventList from "./EventList";
+import InfoPanel from "./InfoPanel";
+import { SceneData, Trajectory, TimelineEvent } from "../types";
+import { Loader2, AlertCircle, ArrowLeft } from "lucide-react";
 
 interface ProjectViewerProps {
+  jobId: string;
   onBack: () => void;
 }
 
-const ProjectViewer: React.FC<ProjectViewerProps> = ({ onBack }) => {
+const API_BASE =
+  import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+
+const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack }) => {
+  // ---------------------------
   // Data State
+  // ---------------------------
   const [sceneData, setSceneData] = useState<SceneData | null>(null);
   const [trajectories, setTrajectories] = useState<Trajectory[]>([]);
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // ---------------------------
   // Playback State
+  // ---------------------------
   const [currentFrame, setCurrentFrame] = useState(0);
-  const [totalFrames, setTotalFrames] = useState(100); 
+  const [totalFrames, setTotalFrames] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
 
-  // Interactive State
-  const [selectedTrajectoryId, setSelectedTrajectoryId] = useState<string | null>(null);
+  // ---------------------------
+  // Interaction
+  // ---------------------------
+  const [selectedTrajectoryId, setSelectedTrajectoryId] =
+    useState<string | null>(null);
 
-  // Load Data
+  // ---------------------------
+  // Load results
+  // ---------------------------
   useEffect(() => {
-    loadData()
-      .then(({ scene, trajectories, timeline }) => {
-        setSceneData(scene);
-        setTrajectories(trajectories);
-        setTimelineEvents(timeline);
-        setTotalFrames(scene.frames.length);
-        setLoading(false);
-      })
-      .catch((err) => {
-        setError(err.message);
-        setLoading(false);
-      });
-  }, []);
+    let cancelled = false;
 
-  // Playback Loop
+    const loadResults = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        setIsPlaying(false);
+        setCurrentFrame(0);
+        setSelectedTrajectoryId(null);
+
+        const res = await fetch(`${API_BASE}/results/${jobId}`);
+        if (!res.ok) {
+          throw new Error("Failed to load reconstruction results");
+        }
+
+        const data = await res.json();
+        if (cancelled) return;
+
+        const frames = data.scene?.frames ?? [];
+
+        setSceneData(data.scene);
+        setTrajectories(data.trajectories ?? []);
+        setTimelineEvents(data.timeline ?? []);
+        setTotalFrames(frames.length);
+        setLoading(false);
+      } catch (e) {
+        if (cancelled) return;
+        const message =
+          e instanceof Error ? e.message : "Unknown error occurred";
+        setError(message);
+        setLoading(false);
+      }
+    };
+
+    loadResults();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [jobId]);
+
+  // ---------------------------
+  // Playback loop
+  // ---------------------------
   useEffect(() => {
-    let interval: number;
-    if (isPlaying) {
-      interval = window.setInterval(() => {
-        setCurrentFrame((prev) => {
-          if (prev >= totalFrames - 1) {
-            return 0; // Loop
-          }
-          return prev + 1;
-        });
-      }, 100); // 10fps playback approximation
-    }
-    return () => clearInterval(interval);
+    if (!isPlaying || totalFrames <= 1) return;
+
+    const intervalId = window.setInterval(() => {
+      setCurrentFrame((prev) =>
+        prev >= totalFrames - 1 ? 0 : prev + 1
+      );
+    }, 100);
+
+    return () => clearInterval(intervalId);
   }, [isPlaying, totalFrames]);
 
+  // ---------------------------
   // Handlers
+  // ---------------------------
   const handleTogglePlay = useCallback(() => {
-    setIsPlaying((prev) => !prev);
-  }, []);
+    if (totalFrames > 1) {
+      setIsPlaying((p) => !p);
+    }
+  }, [totalFrames]);
 
   const handleFrameChange = useCallback((frame: number) => {
     setCurrentFrame(frame);
-    setIsPlaying(false); // Stop playing when scrubbing
-  }, []);
-
-  const handleEventClick = useCallback((time: number, trajectoryId: string) => {
-    setCurrentFrame(time);
-    setSelectedTrajectoryId(trajectoryId);
     setIsPlaying(false);
   }, []);
 
+  const handleEventClick = useCallback(
+    (frame: number, trajectoryId: string) => {
+      setCurrentFrame(frame);
+      setSelectedTrajectoryId(trajectoryId);
+      setIsPlaying(false);
+    },
+    []
+  );
+
+  // ---------------------------
+  // Loading UI
+  // ---------------------------
   if (loading) {
     return (
       <div className="w-full h-full bg-slate-900 flex flex-col items-center justify-center text-white">
         <Loader2 className="animate-spin mb-4" size={48} />
-        <h2 className="text-xl font-semibold">Loading Reconstruction Data...</h2>
+        <h2 className="text-xl font-semibold">
+          Loading Reconstruction Results…
+        </h2>
       </div>
     );
   }
 
-  if (error || !sceneData) {
+  // ---------------------------
+  // Error UI
+  // ---------------------------
+  if (error || !sceneData || totalFrames === 0) {
     return (
       <div className="w-full h-full bg-slate-900 flex flex-col items-center justify-center text-red-400">
         <AlertCircle size={48} className="mb-4" />
-        <h2 className="text-xl font-bold">Error Loading Data</h2>
-        <p className="mt-2">{error || "Unknown error occurred"}</p>
+        <h2 className="text-xl font-bold">Failed to Load Project</h2>
+        <p className="mt-2 text-sm text-center max-w-md">
+          {error || "No frames available for this reconstruction."}
+        </p>
+        <button
+          onClick={onBack}
+          className="mt-6 px-4 py-2 rounded bg-slate-800 hover:bg-slate-700 text-white"
+        >
+          Back to Dashboard
+        </button>
       </div>
     );
   }
 
+  // ---------------------------
+  // Main View
+  // ---------------------------
   return (
-    <div className="relative w-full h-screen overflow-hidden flex bg-black pt-16"> 
-      {/* pt-16 accounts for Navbar */}
-      
-      {/* Back Button Overlay */}
-      <button 
+    <div className="relative w-full h-screen overflow-hidden flex bg-black pt-16">
+      {/* Back Button */}
+      <button
         onClick={onBack}
         className="absolute top-20 left-4 z-30 bg-slate-900/80 p-2 rounded-full text-white hover:bg-slate-800 border border-slate-700 backdrop-blur"
       >
         <ArrowLeft size={20} />
       </button>
 
-      {/* Main 3D Viewport */}
+      {/* Scene */}
       <div className="flex-1 relative">
-        <SceneViewer 
+        <SceneViewer
           sceneData={sceneData}
           trajectories={trajectories}
           currentFrame={currentFrame}
           selectedTrajectoryId={selectedTrajectoryId}
         />
-        
-        {/* Overlays */}
-        <InfoPanel 
-          selectedTrajectoryId={selectedTrajectoryId} 
-          trajectories={trajectories} 
+
+        <InfoPanel
+          selectedTrajectoryId={selectedTrajectoryId}
+          trajectories={trajectories}
           currentFrame={currentFrame}
         />
       </div>
 
-      {/* Sidebar - fixed width */}
-      <div className="w-80 h-full relative z-20 pt-16 lg:pt-0"> {/* Adjust for navbar overlap in sidebar */}
-         <EventList 
-            events={timelineEvents} 
-            currentFrame={currentFrame} 
-            onEventClick={handleEventClick} 
-         />
+      {/* Timeline Events */}
+      <div className="w-80 h-full relative z-20">
+        <EventList
+          events={timelineEvents}
+          currentFrame={currentFrame}
+          onEventClick={handleEventClick}
+        />
       </div>
 
-      {/* Bottom Timeline */}
-      <TimelineSlider 
-        currentFrame={currentFrame} 
-        totalFrames={totalFrames} 
-        isPlaying={isPlaying} 
+      {/* Playback */}
+      <TimelineSlider
+        currentFrame={currentFrame}
+        totalFrames={totalFrames}
+        isPlaying={isPlaying}
         onFrameChange={handleFrameChange}
         onTogglePlay={handleTogglePlay}
       />
