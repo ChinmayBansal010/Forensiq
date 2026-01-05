@@ -7,4 +7,5 @@ class Job(BaseModel):
     status: str
     created_at: datetime
     updated_at: datetime
+    owner_uid: Optional[str] = None
     error: Optional[str] = None

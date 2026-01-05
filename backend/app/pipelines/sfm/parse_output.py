@@ -61,6 +61,7 @@ def parse_sparse_points(model_dir: Path, max_points=30000):
     for p in points.values():
         parsed.append({
             "xyz": p.xyz.tolist(),
+            "rgb": p.rgb.tolist(),
             "track_len": len(p.image_ids),
             "error": float(p.error),
         })

@@ -159,7 +159,7 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack }) => {
   // Main View
   // ---------------------------
   return (
-    <div className="relative w-full h-screen overflow-hidden flex bg-black pt-16">
+    <div className="relative w-full h-screen overflow-hidden bg-black pt-16">
       {/* Back Button */}
       <button
         onClick={onBack}
@@ -169,38 +169,41 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack }) => {
       </button>
 
       {/* Scene */}
-      <div className="flex-1 relative">
-        <SceneViewer
-          sceneData={sceneData}
-          trajectories={trajectories}
-          currentFrame={currentFrame}
-          selectedTrajectoryId={selectedTrajectoryId}
-        />
+      <div className="flex h-full">
+        <div className="flex-1 relative">
+          <SceneViewer
+            sceneData={sceneData}
+            trajectories={trajectories}
+            currentFrame={currentFrame}
+            selectedTrajectoryId={selectedTrajectoryId}
+          />
 
-        <InfoPanel
-          selectedTrajectoryId={selectedTrajectoryId}
-          trajectories={trajectories}
-          currentFrame={currentFrame}
-        />
+          <InfoPanel
+            selectedTrajectoryId={selectedTrajectoryId}
+            trajectories={trajectories}
+            currentFrame={currentFrame}
+          />
+        </div>
+
+        {/* Timeline Events */}
+        <div className="w-80 h-full relative z-20">
+          <EventList
+            events={timelineEvents}
+            currentFrame={currentFrame}
+            onEventClick={handleEventClick}
+          />
+        </div>
       </div>
-
-      {/* Timeline Events */}
-      <div className="w-80 h-full relative z-20">
-        <EventList
-          events={timelineEvents}
-          currentFrame={currentFrame}
-          onEventClick={handleEventClick}
-        />
-      </div>
-
       {/* Playback */}
-      <TimelineSlider
-        currentFrame={currentFrame}
-        totalFrames={totalFrames}
-        isPlaying={isPlaying}
-        onFrameChange={handleFrameChange}
-        onTogglePlay={handleTogglePlay}
-      />
+      <div className="absolute bottom-0 left-0 right-80 z-30">
+        <TimelineSlider
+          currentFrame={currentFrame}
+          totalFrames={totalFrames}
+          isPlaying={isPlaying}
+          onFrameChange={handleFrameChange}
+          onTogglePlay={handleTogglePlay}
+        />
+      </div>
     </div>
   );
 };

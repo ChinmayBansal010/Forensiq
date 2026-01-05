@@ -77,11 +77,14 @@ const Dashboard: React.FC = () => {
       body: formData,
     });
 
+    const text = await res.text();
     if (!res.ok) {
-      throw new Error("Upload failed");
+      console.error("Upload failed:", text);
+      throw new Error(text);
     }
 
-    return await res.json();
+
+    return JSON.parse(text);
   };
 
   const handleFile = async (file: File) => {

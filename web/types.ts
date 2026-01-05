@@ -16,6 +16,7 @@ export interface FrameData {
 
 export interface ScenePoint {
   xyz: [number, number, number];
+  rgb: [number, number, number];
   track_len: number;
   error: number;
 }

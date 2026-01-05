@@ -2,7 +2,7 @@ from fastapi import APIRouter, UploadFile, File, BackgroundTasks, Depends
 from app.core.config import DATA_ROOT
 from app.core.auth import verify_firebase_token
 from app.core.firebase_admin import db, firestore
-from app.core.job_manager import create_job
+from app.core.job_manager import create_job, save_job
 from app.core.pipeline import run_pipeline
 from app.core.logger import get_logger
 
@@ -17,7 +17,7 @@ async def upload_video(
 ):
     job = create_job()
     job.owner_uid = uid
-    job.save()
+    save_job(job)
 
     job_dir = DATA_ROOT / "jobs" / job.job_id / "input"
     job_dir.mkdir(parents=True, exist_ok=True)

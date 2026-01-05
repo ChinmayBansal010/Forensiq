@@ -18,7 +18,7 @@ def run_detection_and_projection(
     frames = scene["frames"]
     sparse_points = scene["points"]
 
-    detector = ObjectDetector(conf_threshold=0.55)
+    detector = ObjectDetector(conf_threshold=0.10)
 
     # --- Collect frame paths ---
     frame_map = {}
