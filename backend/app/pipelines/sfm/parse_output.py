@@ -68,15 +68,32 @@ def parse_sparse_points(model_dir: Path, max_points=30000):
 
     # Keep strongest points only (web sanity)
     parsed.sort(key=lambda p: p["track_len"], reverse=True)
-    return parsed[:max_points]
+    parsed = parsed[:max_points]
+
+    parsed = densify_points(
+        parsed,
+        points_per_anchor=6,
+        noise_std=0.0015,
+        max_total=150000,
+    )
+
+    return parsed
 
 
-def build_scene_json(model_dir: Path, output_path: Path):
+def build_scene_json(
+    model_dir: Path,
+    output_path: Path,
+    dense_point_cloud: str | None = None,
+):
     scene = {
         "camera": parse_camera(model_dir),
         "frames": parse_frames(model_dir),
         "points": parse_sparse_points(model_dir),
+        "assets": {}
     }
+
+    if dense_point_cloud is not None:
+        scene["assets"]["dense_pointcloud"] = dense_point_cloud
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -84,3 +101,41 @@ def build_scene_json(model_dir: Path, output_path: Path):
         json.dump(scene, f, indent=2)
 
     return output_path
+
+
+
+def densify_points(
+    points,
+    points_per_anchor=5,
+    noise_std=0.002,
+    max_total=120000,
+):
+    """
+    Artificially densify sparse points by jittering around each anchor point.
+    Visualization-only. Do not use for geometry.
+    """
+
+    rng = np.random.default_rng(42)
+    dense = []
+
+    for p in points:
+        base_xyz = np.array(p["xyz"])
+        base_rgb = p["rgb"]
+        base_track = p["track_len"]
+        base_error = p["error"]
+
+        dense.append(p)  # keep original
+
+        for _ in range(points_per_anchor):
+            jitter = rng.normal(0, noise_std, size=3)
+            dense.append({
+                "xyz": (base_xyz + jitter).tolist(),
+                "rgb": base_rgb,
+                "track_len": max(1, base_track - 1),
+                "error": base_error,
+            })
+
+        if len(dense) >= max_total:
+            break
+
+    return dense[:max_total]

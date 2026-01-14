@@ -21,11 +21,25 @@ export interface ScenePoint {
   error: number;
 }
 
+/* ---------- NEW ---------- */
+
+export interface SceneAssets {
+  dense_pointcloud?: string;   // URL to GLB
+  // future-proofing:
+  // gaussian_splats?: string;
+  // depth_maps?: string;
+}
+
+/* ---------- Scene ---------- */
+
 export interface SceneData {
   camera: SceneCamera;
   frames: FrameData[];
   points: ScenePoint[];
+  assets?: SceneAssets;
 }
+
+/* ---------- Trajectories ---------- */
 
 export interface TrajectoryPoint {
   frame: number;
@@ -42,7 +56,7 @@ export interface Trajectory {
 
 export interface TimelineEvent {
   time: number;
-  type: 'enter' | 'move' | 'exit';
+  type: "enter" | "move" | "exit";
   trajectory: string;
   class?: string;
   distance?: number;

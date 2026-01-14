@@ -5,6 +5,8 @@ from app.pipelines.frame_extract.extract import extract_frames
 from app.core.logger import get_logger
 from app.utils.video import normalize_video
 from app.pipelines.sfm.run_sfm import run_colmap_sfm
+from app.pipelines.sfm.run_dense import run_colmap_dense
+from app.pipelines.sfm.convert_dense import convert_ply_to_glb
 from app.pipelines.sfm.parse_output import build_scene_json
 from app.pipelines.detection.run_detection import run_detection_and_projection
 from app.pipelines.tracking.trajectories import associate_events_to_trajectories
@@ -47,9 +49,23 @@ def run_pipeline(job_id: str, uid : str):
         if not best_model_dir.exists():
             raise RuntimeError("Selected sparse model does not exist")
         
+        dense_ply = run_colmap_dense(
+            image_dir=frames_dir,
+            sparse_model=best_model_dir,
+            output_dir=job_dir / "recon"
+        )
+        
+        # dense_glb_path = job_dir / "results" / "dense.glb"
+
+        # convert_ply_to_glb(
+        #     ply_path=dense_ply,
+        #     glb_path=dense_glb_path
+        # )
+        
         scene_path = build_scene_json(
             model_dir=best_model_dir,
-            output_path=job_dir / "results" / "scene.json"
+            output_path=job_dir / "results" / "scene.json",
+            dense_pointcloud=dense_ply
         )
         
         update_stage(job_id, "DETECTION", uid)

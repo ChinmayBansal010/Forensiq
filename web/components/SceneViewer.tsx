@@ -1,12 +1,13 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useEffect  } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
+import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
+import { useLoader } from "@react-three/fiber";
 import * as THREE from "three";
 import { SceneData, Trajectory } from "../types";
-import { Frame } from "lucide-react";
 import { CameraFrustums } from "./CameraFrustums";
 
-/* ---------- Point Cloud ---------- */
+/* ---------- Sparse Point Cloud ---------- */
 
 const ScenePoints = ({ points }: { points: SceneData["points"] }) => {
   const geometry = useMemo(() => {
@@ -16,18 +17,14 @@ const ScenePoints = ({ points }: { points: SceneData["points"] }) => {
     const col = new Float32Array(points.length * 3);
 
     points.forEach((p, i) => {
-      // COLMAP xyz (OpenCV)
+      // COLMAP (OpenCV) → Three.js
       pos[i * 3 + 0] = p.xyz[0];
-      pos[i * 3 + 1] = -p.xyz[1]; // Y flip
-      pos[i * 3 + 2] = -p.xyz[2]; // Z flip
+      pos[i * 3 + 1] = -p.xyz[1];
+      pos[i * 3 + 2] = -p.xyz[2];
 
-      if (p.rgb) {
-        col[i * 3 + 0] = p.rgb[0] / 255;
-        col[i * 3 + 1] = p.rgb[1] / 255;
-        col[i * 3 + 2] = p.rgb[2] / 255;
-      } else {
-        col.set([0.6, 0.6, 0.6], i * 3);
-      }
+      col[i * 3 + 0] = p.rgb[0] / 255;
+      col[i * 3 + 1] = p.rgb[1] / 255;
+      col[i * 3 + 2] = p.rgb[2] / 255;
     });
 
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
@@ -40,7 +37,32 @@ const ScenePoints = ({ points }: { points: SceneData["points"] }) => {
   return (
     <points geometry={geometry}>
       <pointsMaterial
-        size={0.25}              // denser / bolder
+        size={0.12}
+        vertexColors
+        sizeAttenuation
+        transparent
+        opacity={0.6}
+      />
+    </points>
+  );
+};
+
+/* ---------- Dense Point Cloud ---------- */
+
+const DensePointCloud = ({ url }: { url: string }) => {
+  const geometry = useLoader(PLYLoader, url);
+
+  // Safe: geometry is resolved here
+  useEffect(() => {
+    geometry.computeBoundingSphere();
+  }, [geometry]);
+  return (
+    <points
+      geometry={geometry}
+      scale={[1, -1, -1]} // OpenCV → Three.js
+    >
+      <pointsMaterial
+        size={0.15}
         vertexColors
         sizeAttenuation
       />
@@ -61,18 +83,19 @@ const Trajectories = ({
 
   return (
     <>
-      {trajectories.map((traj) => {
+      {trajectories.map(traj => {
         const visible = traj.points.filter(
           p => p.frame <= currentFrame && p.frame >= currentFrame - TRAIL
         );
         if (visible.length < 2) return null;
 
         const pts = visible.map(
-          p => new THREE.Vector3(
-            p.xyz[0],
-            -p.xyz[1],
-            -p.xyz[2]
-          )
+          p =>
+            new THREE.Vector3(
+              p.xyz[0],
+              -p.xyz[1],
+              -p.xyz[2]
+            )
         );
 
         return (
@@ -86,8 +109,7 @@ const Trajectories = ({
   );
 };
 
-
-/* ---------- Per-frame 3D Bounding Box ---------- */
+/* ---------- Per-frame Object Anchors ---------- */
 
 const FrameObjectAnchors = ({
   trajectories,
@@ -101,22 +123,22 @@ const FrameObjectAnchors = ({
       const p = traj.points.find(pt => pt.frame === currentFrame);
       if (!p) return null;
 
-      const pos = new THREE.Vector3(
-        p.xyz[0],
-        -p.xyz[1],
-        -p.xyz[2]
-      );
-
       return (
-        <mesh key={traj.id} position={pos}>
-          <sphereGeometry args={[0.2, 16, 16]} />
+        <mesh
+          key={traj.id}
+          position={[
+            p.xyz[0],
+            -p.xyz[1],
+            -p.xyz[2],
+          ]}
+        >
+          <sphereGeometry args={[0.18, 16, 16]} />
           <meshBasicMaterial color="#ff0000" />
         </mesh>
       );
     })}
   </>
 );
-
 
 /* ---------- Main Viewer ---------- */
 
@@ -130,7 +152,7 @@ interface SceneViewerProps {
 const SceneViewer: React.FC<SceneViewerProps> = ({
   sceneData,
   trajectories,
-  currentFrame
+  currentFrame,
 }) => {
   return (
     <div className="w-full h-full">
@@ -141,10 +163,9 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
           position: [0, 0, 5],
           near: 0.01,
           far: 5000,
-          fov: 60
+          fov: 60,
         }}
       >
-        {/* COLMAP-style navigation */}
         <OrbitControls
           makeDefault
           enableDamping
@@ -157,21 +178,26 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
 
         <ambientLight intensity={0.9} />
 
-        {/* Scene */}
+        {/* ---------- Scene ---------- */}
+
+        {sceneData.assets?.dense_pointcloud && (
+          <DensePointCloud url={sceneData.assets.dense_pointcloud} />
+        )}
+
+
         <ScenePoints points={sceneData.points} />
         <CameraFrustums scene={sceneData} />
+
         <Trajectories
           trajectories={trajectories}
           currentFrame={currentFrame}
         />
+
         <FrameObjectAnchors
           trajectories={trajectories}
           currentFrame={currentFrame}
         />
 
-
-        {/* REMOVE GRID – forensic clarity */}
-        {/* axesHelper optional */}
         <axesHelper args={[1]} />
       </Canvas>
     </div>
