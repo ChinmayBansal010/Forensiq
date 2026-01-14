@@ -2,6 +2,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api import upload, status, results
 from app.core.logger import get_logger
+from fastapi.staticfiles import StaticFiles
+from app.core.config import DATA_ROOT
 
 logger = get_logger()
 
@@ -9,6 +11,12 @@ app = FastAPI(
     title="Crime Scene 3D AI Backend",
     description="Video-to-3D reconstruction and analysis backend",
     version="0.1.0",
+)
+
+app.mount(
+    "/jobs",
+    StaticFiles(directory=DATA_ROOT / "jobs"),
+    name="jobs"
 )
 
 app.add_middleware(

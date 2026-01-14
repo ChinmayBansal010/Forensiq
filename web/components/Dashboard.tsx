@@ -230,8 +230,18 @@ const Dashboard: React.FC = () => {
           {jobs.map((job) => (
             <div
               key={job.job_id}
-              onClick={() => navigate(`/viewer/${job.job_id}`)}
-              className="group bg-slate-900 border border-slate-800 p-4 rounded-xl flex items-center justify-between cursor-pointer hover:border-blue-500/50 transition-all"
+              onClick={() => {
+                if (job.status === "COMPLETED") {
+                  navigate(`/viewer/${job.job_id}`);
+                }
+              }}
+
+              className={`group bg-slate-900 border p-4 rounded-xl flex items-center justify-between transition-all
+                ${job.status === "COMPLETED"
+                  ? "cursor-pointer hover:border-blue-500/50"
+                  : "opacity-50 cursor-not-allowed"
+                }
+              `}
             >
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 bg-indigo-900/30 rounded-lg flex items-center justify-center text-indigo-400">

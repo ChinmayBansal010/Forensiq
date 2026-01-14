@@ -54,7 +54,7 @@ def run_colmap_sfm(
 
     logger.info("Running COLMAP sequential matcher")
 
-    result =subprocess.run([
+    process =subprocess.Popen([
         colmap, "sequential_matcher",
         "--database_path", str(database_path),
         "--SequentialMatching.overlap", "5"
@@ -63,15 +63,17 @@ def run_colmap_sfm(
         text=True
     )
     
-    if result.returncode != 0:
-        logger.error(result.stdout)
-        raise RuntimeError("COLMAP mapper failed")
+    for line in process.stdout:
+        logger.info(line.strip())
 
-    logger.info(result.stdout)
+    process.wait()
+    
+    if process.returncode != 0:
+        raise RuntimeError("COLMAP sequential matcher failed")
 
     logger.info("Running COLMAP mapper")
 
-    result = subprocess.run([
+    process = subprocess.Popen([
         colmap, "mapper",
         "--database_path", str(database_path),
         "--image_path", str(image_dir),
@@ -81,11 +83,13 @@ def run_colmap_sfm(
         text=True
     )
     
-    if result.returncode != 0:
-        logger.error(result.stdout)
-        raise RuntimeError("COLMAP mapper failed")
+    for line in process.stdout:
+        logger.info(line.strip())
 
-    logger.info(result.stdout)
+    process.wait()
+    
+    if process.returncode != 0:
+        raise RuntimeError("COLMAP mapper failed")
 
     logger.info("COLMAP SfM completed successfully")
     
