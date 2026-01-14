@@ -1,96 +1,165 @@
-import React, { useState } from 'react';
-import Navbar from './components/Navbar';
-import Home from './components/Home';
-import Auth from './components/Auth';
-import Dashboard from './components/Dashboard';
-import ProcessingView from './components/ProcessingView';
-import ProjectViewer from './components/ProjectViewer';
+import React from "react";
+import {
+  Routes,
+  Route,
+  Navigate,
+  useParams,
+  useNavigate,
+} from "react-router-dom";
 
-type Page = 'home' | 'auth' | 'dashboard' | 'processing' | 'viewer';
+import Navbar from "./components/Navbar";
+import Home from "./components/Home";
+import Auth from "./components/Auth";
+import Dashboard from "./components/Dashboard";
+import ProcessingView from "./components/ProcessingView";
+import ProjectViewer from "./components/ProjectViewer";
+
+import { auth } from "./firebase";
+import { useAuthState } from "react-firebase-hooks/auth";
+
+/* ---------------------------------------
+   Route Guards
+--------------------------------------- */
+
+const ProtectedRoute = ({ children }: { children: React.ReactElement }) => {
+  const [user, loading] = useAuthState(auth);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#0f172a] flex items-center justify-center text-white">
+        Checking authentication…
+      </div>
+    );
+  }
+
+  if (!user) return <Navigate to="/auth" replace />;
+
+  return children;
+};
+
+const PublicOnlyRoute = ({ children }: { children: React.ReactElement }) => {
+  const [user, loading] = useAuthState(auth);
+
+  if (loading) return null;
+  if (user) return <Navigate to="/dashboard" replace />;
+
+  return children;
+};
+
+/* ---------------------------------------
+   Wrapper Pages (params → props)
+--------------------------------------- */
+
+const ProcessingPage = () => {
+  const { jobId } = useParams<{ jobId: string }>();
+  const navigate = useNavigate();
+
+  if (!jobId) return <Navigate to="/dashboard" replace />;
+
+  return (
+    <ProcessingView
+      jobId={jobId}
+      onComplete={() => navigate(`/viewer/${jobId}`)}
+    />
+  );
+};
+
+const ViewerPage = () => {
+  const { jobId } = useParams<{ jobId: string }>();
+  const navigate = useNavigate();
+
+  if (!jobId) return <Navigate to="/dashboard" replace />;
+
+  return (
+    <ProjectViewer
+      jobId={jobId}
+      onBack={() => navigate("/dashboard")}
+    />
+  );
+};
+
+/* ---------------------------------------
+   App
+--------------------------------------- */
 
 const App: React.FC = () => {
-  const [currentPage, setCurrentPage] = useState<Page>('home');
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-
-  const navigate = (page: string) => {
-    setCurrentPage(page as Page);
-  };
-
-  const handleLogin = () => {
-    setIsLoggedIn(true);
-    setCurrentPage('dashboard');
-  };
-
-  const handleLogout = () => {
-    setIsLoggedIn(false);
-    setCurrentPage('home');
-    setUploadedFile(null);
-  };
-
-  const handleUploadStart = (file: File) => {
-    setUploadedFile(file);
-    setCurrentPage('processing');
-  };
-
-  const handleProcessingComplete = () => {
-    setCurrentPage('viewer');
-  };
+  const [user] = useAuthState(auth);
+  const navigate = useNavigate();
 
   return (
     <div className="bg-[#0f172a] text-white min-h-screen font-sans selection:bg-blue-500/30">
-      
-      {/* Navigation is always visible except maybe in immersive viewer mode, 
-          but for now let's keep it for consistency or hide it in viewer 
-      */}
-      {currentPage !== 'viewer' && (
-        <Navbar 
-          isLoggedIn={isLoggedIn} 
-          onNavigate={navigate} 
-          onLogout={handleLogout}
-          currentPage={currentPage}
-        />
-      )}
 
-      {/* Page Routing */}
-      <main>
-        {currentPage === 'home' && (
-          <Home onGetStarted={() => navigate(isLoggedIn ? 'dashboard' : 'auth')} />
-        )}
-
-        {currentPage === 'auth' && (
-          <Auth onLogin={handleLogin} />
-        )}
-
-        {currentPage === 'dashboard' && (
-          <Dashboard 
-            onUploadStart={handleUploadStart} 
-            onSelectProject={() => setCurrentPage('viewer')}
-          />
-        )}
-
-        {currentPage === 'processing' && (
-          <ProcessingView 
-            file={uploadedFile} 
-            onComplete={handleProcessingComplete} 
-          />
-        )}
-
-        {currentPage === 'viewer' && (
-          <>
-            {/* The Viewer has its own specific UI layout, we might want the navbar or not. 
-                The ProjectViewer component handles the full screen experience. 
-                We pass a navbar-like internal header or just a back button inside it.
-            */}
-             <Navbar 
-              isLoggedIn={isLoggedIn} 
-              onNavigate={navigate} 
-              onLogout={handleLogout}
-              currentPage={currentPage}
+      {/* Navbar hidden only in immersive viewer */}
+      <Routes>
+        <Route path="/viewer/:jobId" element={null} />
+        <Route
+          path="*"
+          element={
+            <Navbar
+              isLoggedIn={!!user}
+              onLogout={() => auth.signOut()}
             />
-            <ProjectViewer onBack={() => navigate('dashboard')} />
-          </>
-        )}
+          }
+        />
+      </Routes>
+
+      <main>
+        <Routes>
+
+          {/* HOME */}
+          <Route
+            path="/"
+            element={
+              <PublicOnlyRoute>
+                <Home onGetStarted={() => navigate("/auth?mode=login")} />
+              </PublicOnlyRoute>
+            }
+          />
+
+          {/* AUTH */}
+          <Route
+            path="/auth"
+            element={
+              <PublicOnlyRoute>
+                <Auth />
+              </PublicOnlyRoute>
+            }
+          />
+
+          {/* DASHBOARD */}
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <Dashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* PROCESSING */}
+          <Route
+            path="/processing/:jobId"
+            element={
+              <ProtectedRoute>
+                <ProcessingPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* VIEWER */}
+          <Route
+            path="/viewer/:jobId"
+            element={
+              <ProtectedRoute>
+                <ViewerPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* FALLBACK */}
+          <Route path="*" element={<Navigate to="/" replace />} />
+
+        </Routes>
       </main>
     </div>
   );
