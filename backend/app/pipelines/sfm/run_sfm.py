@@ -41,6 +41,7 @@ def run_colmap_sfm(
         "--database_path", str(database_path),
         "--image_path", str(image_dir),
         "--ImageReader.single_camera", "1",
+        "--SiftExtraction.use_gpu", "1"
     ], stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True
