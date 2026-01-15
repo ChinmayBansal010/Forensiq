@@ -125,7 +125,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                 letterSpacing: '-0.03em'
               }}
             >
-              FORENSIC <span className="text-blue-400">3D</span>
+              FORENSIQ <span className="text-blue-400">3D</span>
             </span>
             <span 
               className="block bg-clip-text text-transparent mt-2"
@@ -145,7 +145,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
           {/* Subtitle */}
           <p className="text-lg md:text-xl text-slate-300 max-w-3xl mx-auto mb-12 leading-relaxed font-light">
             <span className="text-blue-400 font-semibold">Neural-powered</span> spatial analysis for law enforcement.
-            Transform crime scene footage into <span className="text-violet-400 font-semibold">forensic-grade</span> digital reconstructions with millimeter precision.
+            Transform crime scene footage into <span className="text-violet-400 font-semibold">forensiq-grade</span> digital reconstructions with millimeter precision.
           </p>
           
           {/* CTA Section */}
@@ -352,7 +352,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
         >
           <div className="max-w-7xl mx-auto px-6">
             <p className="font-mono text-xs mb-2">
-              &copy; 2026 ReconAI Forensic Suite • CONFIDENTIAL
+              &copy; 2026 ReconAI Forensiq Suite • CONFIDENTIAL
             </p>
             <p className="text-xs text-slate-700">
               For Official Law Enforcement Use Only • Unauthorized Access Prohibited
