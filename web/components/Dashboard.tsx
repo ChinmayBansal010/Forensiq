@@ -38,9 +38,22 @@ const Dashboard: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [jobs, setJobs] = useState<JobMeta[]>([]);
 
-  // ---------------------------
-  // Fetch previous jobs
-  // ---------------------------
+  /* ✅ favicon (safe) */
+    useEffect(() => {
+      let link =
+        document.querySelector("link[rel~='icon']") as HTMLLinkElement | null;
+  
+      if (!link) {
+        link = document.createElement("link");
+        link.rel = "icon";
+        document.head.appendChild(link);
+      }
+  
+      link.type = "image/jpeg";
+      link.href = "/favicon1.jpeg";
+    }, []);
+
+  /* ---------------- Fetch Jobs ---------------- */
   useEffect(() => {
     const user = auth.currentUser;
     if (!user) return;
@@ -51,38 +64,28 @@ const Dashboard: React.FC = () => {
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const liveJobs = snapshot.docs.map(
-        (doc) => doc.data() as JobMeta
-      );
-      setJobs(liveJobs);
+      setJobs(snapshot.docs.map((doc) => doc.data() as JobMeta));
     });
 
     return () => unsubscribe();
   }, []);
 
-  // ---------------------------
-  // Upload
-  // ---------------------------
+  /* ---------------- Upload ---------------- */
   const uploadVideo = async (file: File) => {
     const token = await auth.currentUser?.getIdToken();
     if (!token) throw new Error("Not authenticated");
+
     const formData = new FormData();
     formData.append("file", file);
 
     const res = await fetch(`${API_BASE}/upload`, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
+      headers: { Authorization: `Bearer ${token}` },
       body: formData,
     });
 
     const text = await res.text();
-    if (!res.ok) {
-      console.error("Upload failed:", text);
-      throw new Error(text);
-    }
-
+    if (!res.ok) throw new Error(text);
 
     return JSON.parse(text);
   };
@@ -107,9 +110,7 @@ const Dashboard: React.FC = () => {
         );
       }
 
-      // Move to processing page
       navigate(`/processing/${result.job_id}`);
-
     } catch (err) {
       console.error(err);
       setError("Failed to upload video. Please try again.");
@@ -118,31 +119,26 @@ const Dashboard: React.FC = () => {
     }
   };
 
-  // ---------------------------
-  // Drag + Input handlers
-  // ---------------------------
+  /* ---------------- Handlers ---------------- */
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files?.[0]) {
-      handleFile(e.target.files[0]);
-    }
+    if (e.target.files?.[0]) handleFile(e.target.files[0]);
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-
     if (!uploading && e.dataTransfer.files?.[0]) {
       handleFile(e.dataTransfer.files[0]);
     }
   };
 
-  // ---------------------------
-  // Render
-  // ---------------------------
+  /* ---------------- Render ---------------- */
   return (
-    <div className="min-h-screen bg-[#0f172a] pt-20 px-6">
+    <div className="min-h-screen bg-[#0f172a] pt-20 px-6 overflow-x-hidden">
       <div className="max-w-6xl mx-auto">
-        <header className="mb-8 flex justify-between items-end">
+
+        {/* HEADER */}
+        <header className="mb-10 flex justify-between items-end">
           <div>
             <h1 className="text-3xl font-bold text-white">Dashboard</h1>
             <p className="text-slate-400 mt-1">
@@ -153,11 +149,12 @@ const Dashboard: React.FC = () => {
           <button
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
-            className={`px-4 py-2 rounded-lg flex items-center gap-2 font-medium transition-colors
+            className={`px-4 py-2 rounded-lg flex items-center gap-2 font-medium
+              transition-all duration-300
               ${
                 uploading
                   ? "bg-slate-700 cursor-not-allowed"
-                  : "bg-blue-600 hover:bg-blue-500 text-white"
+                  : "bg-blue-600 hover:bg-blue-500 hover:shadow-[0_0_25px_rgba(59,130,246,0.9)]"
               }`}
           >
             <Plus size={18} />
@@ -165,15 +162,16 @@ const Dashboard: React.FC = () => {
           </button>
         </header>
 
-        {/* Upload Area */}
+        {/* UPLOAD AREA */}
         <div
           className={`
-            border-2 border-dashed rounded-2xl p-12 text-center transition-all mb-10
-            ${uploading ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}
+            border-2 border-dashed rounded-2xl p-12 text-center mb-12
+            transition-all duration-300
+            ${uploading ? "opacity-60" : "cursor-pointer"}
             ${
               isDragging
-                ? "border-blue-500 bg-blue-900/10"
-                : "border-slate-700 bg-slate-900/50 hover:border-slate-600"
+                ? "border-blue-500 bg-blue-900/10 shadow-[0_0_30px_rgba(59,130,246,0.8)]"
+                : "border-slate-700 bg-slate-900/50 hover:border-slate-500 hover:shadow-[0_0_25px_rgba(99,102,241,0.4)]"
             }
           `}
           onDragOver={(e) => {
@@ -193,7 +191,8 @@ const Dashboard: React.FC = () => {
             disabled={uploading}
           />
 
-          <div className="w-16 h-16 bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4 text-blue-400">
+          <div className="w-16 h-16 bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4 text-blue-400
+            hover:shadow-[0_0_20px_rgba(59,130,246,0.8)] transition">
             <UploadCloud size={32} />
           </div>
 
@@ -216,7 +215,7 @@ const Dashboard: React.FC = () => {
           )}
         </div>
 
-        {/* Recent Projects */}
+        {/* RECENT PROJECTS */}
         <h2 className="text-xl font-semibold text-white mb-4 flex items-center gap-2">
           <Clock size={20} className="text-slate-400" />
           Recent Projects
@@ -235,16 +234,18 @@ const Dashboard: React.FC = () => {
                   navigate(`/viewer/${job.job_id}`);
                 }
               }}
-
-              className={`group bg-slate-900 border p-4 rounded-xl flex items-center justify-between transition-all
-                ${job.status === "COMPLETED"
-                  ? "cursor-pointer hover:border-blue-500/50"
-                  : "opacity-50 cursor-not-allowed"
+              className={`group bg-slate-900 border border-slate-800 p-4 rounded-xl
+                flex items-center justify-between transition-all duration-300
+                ${
+                  job.status === "COMPLETED"
+                    ? "cursor-pointer hover:border-blue-500 hover:shadow-[0_0_25px_rgba(59,130,246,0.5)]"
+                    : "opacity-50 cursor-not-allowed"
                 }
               `}
             >
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-indigo-900/30 rounded-lg flex items-center justify-center text-indigo-400">
+                <div className="w-12 h-12 bg-indigo-900/30 rounded-lg flex items-center justify-center text-indigo-400
+                  group-hover:shadow-[0_0_20px_rgba(99,102,241,0.8)] transition">
                   <FileVideo size={24} />
                 </div>
                 <div>
@@ -272,6 +273,11 @@ const Dashboard: React.FC = () => {
           ))}
         </div>
       </div>
+
+      {/* FOOTER */}
+      <footer className="mt-24 border-t border-slate-800 py-8 text-center text-slate-500 text-sm">
+        © 2026 ForensiQ. All rights reserved.
+      </footer>
     </div>
   );
 };

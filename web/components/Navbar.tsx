@@ -10,6 +10,7 @@ interface NavbarProps {
 const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
   const navigate = useNavigate();
 
+
   return (
     <nav className="fixed top-0 z-50 w-full h-16 bg-slate-900/80 backdrop-blur-md border-b border-slate-800">
       <div className="max-w-7xl mx-auto h-full px-6 flex items-center justify-between">
