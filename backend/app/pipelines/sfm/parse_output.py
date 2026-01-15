@@ -74,7 +74,7 @@ def parse_sparse_points(model_dir: Path, max_points=30000):
         parsed,
         points_per_anchor=30,
         noise_std=0.0025,
-        max_total=600000,
+        max_total=1000000,
     )
 
     return parsed

@@ -40,7 +40,7 @@ def run_colmap_sfm(
         colmap, "feature_extractor",
         "--database_path", str(database_path),
         "--image_path", str(image_dir),
-        "--ImageReader.single_camera", "1",
+        "--ImageReader.single_camera", "1"
     ], stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True
