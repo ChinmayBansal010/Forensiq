@@ -9,6 +9,9 @@ import { CameraFrustums } from "./CameraFrustums";
 
 /* ---------- Sparse Point Cloud ---------- */
 
+
+const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+
 const ScenePoints = ({ points }: { points: SceneData["points"] }) => {
   const geometry = useMemo(() => {
     const geo = new THREE.BufferGeometry();
@@ -37,9 +40,9 @@ const ScenePoints = ({ points }: { points: SceneData["points"] }) => {
   return (
     <points geometry={geometry}>
       <pointsMaterial
-        size={0.12}
+        size={0.22}
         vertexColors
-        sizeAttenuation
+        sizeAttenuation={true}
         transparent
         opacity={0.6}
       />
@@ -49,26 +52,62 @@ const ScenePoints = ({ points }: { points: SceneData["points"] }) => {
 
 /* ---------- Dense Point Cloud ---------- */
 
-const DensePointCloud = ({ url }: { url: string }) => {
-  const geometry = useLoader(PLYLoader, url);
+const DenseMesh = ({ url }: { url: string }) => {
+  const geometry = useLoader(PLYLoader, url)
 
-  // Safe: geometry is resolved here
   useEffect(() => {
-    geometry.computeBoundingSphere();
-  }, [geometry]);
+    geometry.computeVertexNormals()
+
+    // VERY IMPORTANT
+    if (!geometry.index) {
+      geometry.setIndex(
+        Array.from(
+          { length: geometry.attributes.position.count },
+          (_, i) => i
+        )
+      )
+    }
+
+    geometry.computeBoundingBox()
+    geometry.computeBoundingSphere()
+
+    console.log(
+      "Dense mesh vertices:",
+      geometry.attributes.position.count
+    )
+  }, [geometry])
+
   return (
-    <points
+    <mesh
       geometry={geometry}
       scale={[1, -1, -1]} // OpenCV → Three.js
+      frustumCulled={false}
     >
+      <meshStandardMaterial
+        vertexColors
+        roughness={0.8}
+        metalness={0.0}
+        side={THREE.DoubleSide}
+      />
+    </mesh>
+  )
+}
+
+const DensePointCloud = ({ url }: { url: string }) => {
+  const geometry = useLoader(PLYLoader, url)
+
+  return (
+    <points geometry={geometry} scale={[1, -1, -1]}>
       <pointsMaterial
-        size={0.15}
+        size={0.02}
         vertexColors
         sizeAttenuation
       />
     </points>
-  );
-};
+  )
+}
+
+
 
 /* ---------- Trajectories ---------- */
 
@@ -176,13 +215,20 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
           screenSpacePanning={false}
         />
 
-        <ambientLight intensity={0.9} />
+        <ambientLight intensity={0.4} />
+        <directionalLight
+          position={[5, 10, 5]}
+          intensity={1.2}
+          castShadow
+        />
 
         {/* ---------- Scene ---------- */}
 
         {sceneData.assets?.dense_pointcloud && (
           <DensePointCloud url={sceneData.assets.dense_pointcloud} />
         )}
+
+        {/* <DensePointCloud url={`${API_BASE}${sceneData.assets.dense_pointcloud}`} /> */}
 
 
         <ScenePoints points={sceneData.points} />

@@ -1,4 +1,5 @@
 import json
+import shutil
 from app.core.config import DATA_ROOT
 from app.core.job_manager import update_status
 from app.pipelines.frame_extract.extract import extract_frames
@@ -6,7 +7,7 @@ from app.core.logger import get_logger
 from app.utils.video import normalize_video
 from app.pipelines.sfm.run_sfm import run_colmap_sfm
 from app.pipelines.sfm.run_dense import run_colmap_dense
-from app.pipelines.sfm.convert_dense import convert_ply_to_glb
+from app.pipelines.sfm.mesh_dense import build_dense_mesh
 from app.pipelines.sfm.parse_output import build_scene_json
 from app.pipelines.detection.run_detection import run_detection_and_projection
 from app.pipelines.tracking.trajectories import associate_events_to_trajectories
@@ -33,8 +34,8 @@ def run_pipeline(job_id: str, uid : str):
         extract_frames(
             video_path=safe_video,
             output_dir=frames_dir,
-            target_fps=4.0,
-            max_frames=600
+            # target_fps=2.0,
+            max_frames=None
         )
         
         logger.info(f"Starting SfM for job {job_id}")
@@ -49,11 +50,17 @@ def run_pipeline(job_id: str, uid : str):
         if not best_model_dir.exists():
             raise RuntimeError("Selected sparse model does not exist")
         
-        dense_ply = run_colmap_dense(
-            image_dir=frames_dir,
-            sparse_model=best_model_dir,
-            output_dir=job_dir / "recon"
-        )
+        # dense_ply = run_colmap_dense(
+        #     image_dir=frames_dir,
+        #     sparse_model=best_model_dir,
+        #     output_dir=job_dir / "recon"
+        # )
+
+        # dense_mesh = build_dense_mesh(
+        #     dense_ply=dense_ply,
+        #     output_mesh=job_dir / "results" / "dense_mesh.ply"
+        # )
+
         
         # dense_glb_path = job_dir / "results" / "dense.glb"
 
@@ -62,10 +69,17 @@ def run_pipeline(job_id: str, uid : str):
         #     glb_path=dense_glb_path
         # )
         
+        # results_dir = job_dir / "results"
+        # results_dir.mkdir(parents=True, exist_ok=True)
+
+        # public_dense_ply = results_dir / "dense.ply"
+
+        # shutil.copyfile(dense_ply, public_dense_ply)
+        
         scene_path = build_scene_json(
             model_dir=best_model_dir,
             output_path=job_dir / "results" / "scene.json",
-            dense_pointcloud=dense_ply
+            # dense_pointcloud=f"/jobs/{job_id}/results/dense_mesh.ply"
         )
         
         update_stage(job_id, "DETECTION", uid)

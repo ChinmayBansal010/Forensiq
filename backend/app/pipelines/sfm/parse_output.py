@@ -72,9 +72,9 @@ def parse_sparse_points(model_dir: Path, max_points=30000):
 
     parsed = densify_points(
         parsed,
-        points_per_anchor=6,
-        noise_std=0.0015,
-        max_total=150000,
+        points_per_anchor=30,
+        noise_std=0.0025,
+        max_total=600000,
     )
 
     return parsed
@@ -83,7 +83,7 @@ def parse_sparse_points(model_dir: Path, max_points=30000):
 def build_scene_json(
     model_dir: Path,
     output_path: Path,
-    dense_point_cloud: str | None = None,
+    dense_pointcloud: str | None = None,
 ):
     scene = {
         "camera": parse_camera(model_dir),
@@ -92,8 +92,8 @@ def build_scene_json(
         "assets": {}
     }
 
-    if dense_point_cloud is not None:
-        scene["assets"]["dense_pointcloud"] = dense_point_cloud
+    if dense_pointcloud is not None:
+        scene["assets"]["dense_pointcloud"] = dense_pointcloud
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
