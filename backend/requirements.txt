@@ -20,6 +20,7 @@ ultralytics
 tqdm
 loguru
 python-dotenv
+pymeshlab
 
 # Firebase
 firebase-admin
