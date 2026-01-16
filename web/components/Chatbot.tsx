@@ -1,17 +1,11 @@
-import React, { useState, useRef, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { OrbitControls, Sphere, MeshDistortMaterial } from "@react-three/drei";
-import {
-  MessageCircle,
-  X,
-  Send,
-  Sparkles,
-  Minimize2,
-  Maximize2,
-} from "lucide-react";
-import TextareaAutosize from "react-textarea-autosize";
-import * as THREE from "three";
+import React, { useState, useRef, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { OrbitControls, Sphere, MeshDistortMaterial } from '@react-three/drei';
+import { MessageCircle, X, Send, Sparkles, Minimize2, Maximize2 } from 'lucide-react';
+import TextareaAutosize from 'react-textarea-autosize';
+import * as THREE from 'three';
+import { generateContextualResponse } from './forensiqKnowledge';
 
 // Animated 3D Avatar - Morphing Sphere with Particles
 const AnimatedAvatar = ({ isTyping }: { isTyping: boolean }) => {
@@ -20,11 +14,9 @@ const AnimatedAvatar = ({ isTyping }: { isTyping: boolean }) => {
 
   useFrame((state) => {
     if (meshRef.current) {
-      meshRef.current.rotation.x =
-        Math.sin(state.clock.elapsedTime * 0.3) * 0.2;
+      meshRef.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.3) * 0.2;
       meshRef.current.rotation.y += 0.01;
-      meshRef.current.position.y =
-        Math.sin(state.clock.elapsedTime * 0.5) * 0.1;
+      meshRef.current.position.y = Math.sin(state.clock.elapsedTime * 0.5) * 0.1;
     }
     if (particlesRef.current) {
       particlesRef.current.rotation.y += 0.002;
@@ -103,27 +95,21 @@ const Chatbot: React.FC = () => {
       timestamp: new Date(),
     },
   ]);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [conversationHistory, setConversationHistory] = useState<
-    Array<{ role: string; content: string }>
-  >([]);
+  const [conversationHistory, setConversationHistory] = useState<Array<{role: string, content: string}>>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // Scroll to bottom on new message
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
   // Update unread count when closed
   useEffect(() => {
-    if (
-      !isOpen &&
-      messages.length > 0 &&
-      !messages[messages.length - 1].isUser
-    ) {
+    if (!isOpen && messages.length > 0 && !messages[messages.length - 1].isUser) {
       setUnreadCount((prev) => prev + 1);
     }
   }, [messages, isOpen]);
@@ -136,127 +122,109 @@ const Chatbot: React.FC = () => {
     }
   }, [isOpen]);
 
-  // AI-Powered Response using Claude API
+  // AI-Powered Response using Claude API with ForensiQ context
   const getAIResponse = async (userMessage: string): Promise<string> => {
     try {
-      // Build conversation history for context
-      const systemPrompt = `You are ForensiQ AI Assistant, a helpful and friendly chatbot for a 3D reconstruction platform called ForensiQ. 
+      // First try rule-based for instant responses on common questions
+      const quickResponse = generateContextualResponse(userMessage, conversationHistory.map(m => m.content));
+      
+      // For simple queries, return immediately
+      if (userMessage.toLowerCase().match(/^(hi|hello|hey|thanks|bye)(\s|!|\?|\.)*$/i)) {
+        return quickResponse;
+      }
 
-ForensiQ is a forensic-grade 3D reconstruction platform that helps users:
-- Upload videos and convert them to 3D scenes
-- Track objects and their trajectories through space
-- Visualize camera positions and movements
-- Analyze spatial data for forensic investigations
+      // For complex queries, use AI with enhanced context
+      const systemPrompt = `You are ForensiQ AI Assistant, an expert chatbot for the ForensiQ platform - a forensic-grade 3D reconstruction system.
 
-Key features users ask about:
-1. **Upload & Processing**: Users can upload videos on the Dashboard. Processing takes 2-10 minutes.
-2. **3D Viewer**: Interactive scene with point clouds, trajectories, and camera frustums
-3. **Object Tracking**: Red paths showing object movement with detailed position data
-4. **Timeline Events**: Frame-by-frame event detection (enter, move, exit)
-5. **Camera Poses**: Visualization of camera positions during recording
+PLATFORM OVERVIEW:
+ForensiQ transforms videos into detailed 3D scenes with millimeter precision using COLMAP reconstruction and YOLOv8 object detection.
 
-Be conversational, friendly, and enthusiastic. Use emojis occasionally but not excessively. Keep responses concise (2-4 sentences) unless explaining technical details. If unsure, offer to help with specific features.`;
+KEY FEATURES:
+1. Video Upload & Processing (2-10 min pipeline with 7 stages)
+2. 3D Scene Reconstruction (COLMAP-based, sparse & dense point clouds)
+3. Object Detection & Tracking (YOLOv8, multi-class detection)
+4. Trajectory Visualization (3D paths showing object movement)
+5. Timeline Events (automatic detection of enter/exit/movement)
+6. Camera Pose Analysis (frustums showing recording positions)
+7. Interactive 3D Viewer (rotate, pan, zoom with WebGL/Three.js)
 
-      const response = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
+USER WORKFLOW:
+Step 1: Upload video on Dashboard → 
+Step 2: Wait for 7-stage processing (Upload, Feature Extraction, Feature Matching, 3D Reconstruction, Dense Reconstruction, Object Detection, Tracking) → 
+Step 3: View results in interactive 3D viewer with trajectories, events, and camera poses
+
+INTERFACE COMPONENTS:
+- Navbar: Logo navigation, Features/About/Contact links, Login/Dashboard access
+- Dashboard: Upload videos, view projects, monitor processing
+- Processing View: Real-time progress bar, stage timeline, activity logs
+- 3D Viewer: Scene visualization, trajectory paths, camera frustums
+- Info Panel: Selected trajectory details (position, confidence, uncertainty)
+- Timeline Slider: Playback controls, frame scrubbing, event markers
+- Event List: Timeline events (color-coded: green=enter, red=exit, blue=move)
+
+VIEWER CONTROLS:
+- Left Click + Drag: Rotate scene
+- Right Click + Drag: Pan camera
+- Scroll Wheel: Zoom in/out
+- Click Trajectory: View details in Info Panel
+- Timeline: Scrub through frames, play/pause
+
+TECHNICAL SPECS:
+- Reconstruction: COLMAP (structure-from-motion, bundle adjustment)
+- Detection: YOLOv8 (COCO dataset, real-time)
+- Frontend: React + Three.js + TypeScript + Framer Motion
+- Backend: Python + FastAPI + Firebase
+- Accuracy: Millimeter-level precision with uncertainty measurements
+
+TIPS FOR USERS:
+- Upload: Start with 1-2 min videos, good lighting, stable camera
+- Quality: High resolution (1080p+), textured environments work best  
+- Navigation: Click ForensiQ logo anytime to return home
+- Analysis: Use timeline events to find key moments quickly
+
+Be conversational, enthusiastic, and helpful. Use emojis moderately. Keep responses concise (3-5 sentences) unless explaining complex topics. If unsure, offer to help with specific features or direct to contact form.
+
+Current conversation context: User is exploring ForensiQ and may be on any page (home, dashboard, viewer, etc).`;
+
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
         headers: {
-          "Content-Type": "application/json",
-          "anthropic-version": "2023-06-01",
+          'Content-Type': 'application/json',
+          'anthropic-version': '2023-06-01',
         },
         body: JSON.stringify({
-          model: "claude-sonnet-4-20250514",
-          max_tokens: 300,
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 400,
           system: systemPrompt,
           messages: [
-            ...conversationHistory,
-            { role: "user", content: userMessage },
+            ...conversationHistory.slice(-6), // Keep last 3 exchanges for context
+            { role: 'user', content: userMessage }
           ],
         }),
       });
 
       if (!response.ok) {
-        throw new Error("AI service unavailable");
+        throw new Error('AI service unavailable');
       }
 
       const data = await response.json();
       const aiReply = data.content[0].text;
 
       // Update conversation history
-      setConversationHistory((prev) => [
-        ...prev,
-        { role: "user", content: userMessage },
-        { role: "assistant", content: aiReply },
+      setConversationHistory(prev => [
+        ...prev.slice(-6), // Keep manageable history
+        { role: 'user', content: userMessage },
+        { role: 'assistant', content: aiReply }
       ]);
 
       return aiReply;
     } catch (error) {
-      console.error("AI Error:", error);
-      // Fallback to rule-based responses
-      return getRuleBasedResponse(userMessage);
+      console.error('AI Error:', error);
+      // Fallback to comprehensive rule-based knowledge
+      return generateContextualResponse(userMessage, conversationHistory.map(m => m.content));
     }
   };
 
-  // Fallback rule-based responses with better accuracy
-  const getRuleBasedResponse = (userMessage: string): string => {
-    const msg = userMessage.toLowerCase();
-
-    // Greetings
-    if (msg.match(/^(hi|hello|hey|greetings|howdy|sup|yo)(\s|!|\?|\.)*$/i)) {
-      return "Hello! 👋 Great to meet you! I'm here to help you with ForensiQ. Are you looking to upload a video, understand our 3D viewer, or learn about object tracking?";
-    }
-
-    // Thanks/positive feedback
-    if (msg.match(/(thank|thanks|thx|appreciate|awesome|great|cool|nice)/i)) {
-      return "You're very welcome! 😊 I'm always here to help. Feel free to ask anything about ForensiQ - whether it's uploading videos, viewing reconstructions, or tracking objects!";
-    }
-
-    // Dashboard/Upload
-    if (msg.match(/(upload|dashboard|video|start|begin)/i)) {
-      return "🎥 To upload a video, go to your Dashboard and click the upload button! Our AI will process it into a full 3D reconstruction. Pro tip: Start with videos under 2 minutes for faster results. Need help with the upload process?";
-    }
-
-    // Trajectory/Tracking
-    if (msg.match(/(trajectory|track|object|path|movement)/i)) {
-      return "🎯 Object trajectories show exactly how objects move through 3D space! In the viewer, they appear as red paths. Click any trajectory to see position data, confidence scores, and frame ranges. It's perfect for forensic analysis!";
-    }
-
-    // 3D Viewer
-    if (msg.match(/(viewer|3d|scene|visual|see|view)/i)) {
-      return "🌟 The 3D Scene Viewer is where everything comes together! You can rotate the scene, see point clouds, camera positions, and object paths. Use the timeline slider to move through frames. Want to know about specific controls?";
-    }
-
-    // Processing
-    if (msg.match(/(process|wait|time|long|slow|pipeline)/i)) {
-      return "⚙️ Processing typically takes 2-10 minutes depending on video length. You'll see live progress through stages: feature extraction, matching, reconstruction, and tracking. The system works even if you close the tab!";
-    }
-
-    // Features
-    if (msg.match(/(feature|what can|capability|able to|function)/i)) {
-      return "✨ ForensiQ offers: COLMAP-based reconstruction, YOLOv8 object detection, trajectory tracking, timeline events, camera pose visualization, and interactive 3D playback. Which feature interests you most?";
-    }
-
-    // Help
-    if (msg.match(/(help|how|guide|tutorial|learn)/i)) {
-      return "💡 I'm here to help! Common topics: uploading videos, using the 3D viewer, understanding trajectories, or analyzing results. What would you like to know more about?";
-    }
-
-    // Confused/unclear
-    if (msg.match(/(confus|understand|explain|what|unclear)/i)) {
-      return "No worries, I'm here to clarify! 😊 ForensiQ turns videos into 3D scenes with object tracking. Think of it as creating a digital twin of a recorded space. What specific part would you like me to explain?";
-    }
-
-    // Pricing/access
-    if (msg.match(/(price|cost|pay|free|subscription|plan)/i)) {
-      return "For pricing and access information, please check with the ForensiQ team. The platform is currently in active development with powerful forensic-grade features!";
-    }
-
-    // Default - more helpful
-    if (msg.length < 3) {
-      return "I'm listening! Feel free to ask me anything about ForensiQ - I'm here to help! 😊";
-    }
-
-    return "That's an interesting question! 🤔 I'm best at helping with ForensiQ features like uploading videos, viewing 3D scenes, tracking objects, or understanding the processing pipeline. What would you like to know about?";
-  };
 
   const handleSend = async () => {
     if (!input.trim()) return;
@@ -269,13 +237,13 @@ Be conversational, friendly, and enthusiastic. Use emojis occasionally but not e
     };
     setMessages([...messages, newMessage]);
     const userInput = input;
-    setInput("");
+    setInput('');
     setIsTyping(true);
 
     try {
       // Try AI response first
       const aiReply = await getAIResponse(userInput);
-
+      
       setTimeout(() => {
         const botReply: ChatMessage = {
           id: Date.now() + 1,
@@ -287,11 +255,11 @@ Be conversational, friendly, and enthusiastic. Use emojis occasionally but not e
         setIsTyping(false);
       }, 500);
     } catch (error) {
-      // Fallback response
+      // Fallback response using knowledge base
       setTimeout(() => {
         const fallbackReply: ChatMessage = {
           id: Date.now() + 1,
-          text: getRuleBasedResponse(userInput),
+          text: generateContextualResponse(userInput, conversationHistory.map(m => m.content)),
           isUser: false,
           timestamp: new Date(),
         };
@@ -302,7 +270,7 @@ Be conversational, friendly, and enthusiastic. Use emojis occasionally but not e
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
     }
@@ -311,15 +279,9 @@ Be conversational, friendly, and enthusiastic. Use emojis occasionally but not e
   // Quick action suggestions
   const quickActions = [
     { text: "📤 How do I upload?", query: "How do I upload a video?" },
-    {
-      text: "🎯 What are trajectories?",
-      query: "What are object trajectories?",
-    },
+    { text: "🎯 What are trajectories?", query: "What are object trajectories?" },
     { text: "🌟 Show me features", query: "What features does ForensiQ have?" },
-    {
-      text: "💡 Quick guide",
-      query: "Give me a quick guide to using ForensiQ",
-    },
+    { text: "💡 Quick guide", query: "Give me a quick guide to using ForensiQ" },
   ];
 
   const handleQuickAction = (query: string) => {
@@ -356,10 +318,8 @@ Be conversational, friendly, and enthusiastic. Use emojis occasionally but not e
             initial={{ opacity: 0, y: 50, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 50, scale: 0.9 }}
-            transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className={`forensiq-chatbot-window ${
-              isMinimized ? "minimized" : ""
-            }`}
+            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+            className={`forensiq-chatbot-window ${isMinimized ? 'minimized' : ''}`}
           >
             {/* Header with 3D Avatar */}
             <div className="forensiq-chatbot-header">
@@ -367,27 +327,14 @@ Be conversational, friendly, and enthusiastic. Use emojis occasionally but not e
                 <motion.div
                   className="forensiq-chatbot-avatar-container"
                   whileHover={{ scale: 1.1 }}
-                  animate={{
-                    boxShadow: isTyping
-                      ? "0 0 20px rgba(59, 130, 246, 0.6)"
-                      : "0 0 10px rgba(59, 130, 246, 0.3)",
-                  }}
+                  animate={{ boxShadow: isTyping ? '0 0 20px rgba(59, 130, 246, 0.6)' : '0 0 10px rgba(59, 130, 246, 0.3)' }}
                 >
                   <Canvas camera={{ position: [0, 0, 3.5], fov: 50 }}>
                     <ambientLight intensity={0.5} />
                     <directionalLight position={[5, 5, 5]} intensity={1} />
-                    <pointLight
-                      position={[-5, -5, -5]}
-                      intensity={0.5}
-                      color="#60a5fa"
-                    />
+                    <pointLight position={[-5, -5, -5]} intensity={0.5} color="#60a5fa" />
                     <AnimatedAvatar isTyping={isTyping} />
-                    <OrbitControls
-                      enableZoom={false}
-                      enablePan={false}
-                      autoRotate
-                      autoRotateSpeed={0.5}
-                    />
+                    <OrbitControls enableZoom={false} enablePan={false} autoRotate autoRotateSpeed={0.5} />
                   </Canvas>
                 </motion.div>
                 <div>
@@ -396,7 +343,7 @@ Be conversational, friendly, and enthusiastic. Use emojis occasionally but not e
                     <Sparkles size={14} className="forensiq-chatbot-sparkle" />
                   </span>
                   <span className="forensiq-chatbot-status">
-                    {isTyping ? "Typing..." : "Online • AI Powered"}
+                    {isTyping ? 'Typing...' : 'Online • AI Powered'}
                   </span>
                 </div>
               </div>
@@ -404,13 +351,9 @@ Be conversational, friendly, and enthusiastic. Use emojis occasionally but not e
                 <button
                   onClick={() => setIsMinimized(!isMinimized)}
                   className="forensiq-chatbot-control-btn"
-                  title={isMinimized ? "Maximize" : "Minimize"}
+                  title={isMinimized ? 'Maximize' : 'Minimize'}
                 >
-                  {isMinimized ? (
-                    <Maximize2 size={18} />
-                  ) : (
-                    <Minimize2 size={18} />
-                  )}
+                  {isMinimized ? <Maximize2 size={18} /> : <Minimize2 size={18} />}
                 </button>
                 <button
                   onClick={() => setIsOpen(false)}
@@ -432,23 +375,12 @@ Be conversational, friendly, and enthusiastic. Use emojis occasionally but not e
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: index * 0.05 }}
-                      className={`forensiq-chatbot-message-wrapper ${
-                        msg.isUser ? "user" : "bot"
-                      }`}
+                      className={`forensiq-chatbot-message-wrapper ${msg.isUser ? 'user' : 'bot'}`}
                     >
-                      <div
-                        className={`forensiq-chatbot-message ${
-                          msg.isUser ? "user" : "bot"
-                        }`}
-                      >
-                        <p className="forensiq-chatbot-message-text">
-                          {msg.text}
-                        </p>
+                      <div className={`forensiq-chatbot-message ${msg.isUser ? 'user' : 'bot'}`}>
+                        <p className="forensiq-chatbot-message-text">{msg.text}</p>
                         <span className="forensiq-chatbot-message-time">
-                          {msg.timestamp.toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
+                          {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       </div>
                     </motion.div>
@@ -464,29 +396,17 @@ Be conversational, friendly, and enthusiastic. Use emojis occasionally but not e
                         <motion.div
                           className="forensiq-chatbot-typing-dot"
                           animate={{ y: [0, -8, 0] }}
-                          transition={{
-                            duration: 0.6,
-                            repeat: Infinity,
-                            delay: 0,
-                          }}
+                          transition={{ duration: 0.6, repeat: Infinity, delay: 0 }}
                         />
                         <motion.div
                           className="forensiq-chatbot-typing-dot"
                           animate={{ y: [0, -8, 0] }}
-                          transition={{
-                            duration: 0.6,
-                            repeat: Infinity,
-                            delay: 0.2,
-                          }}
+                          transition={{ duration: 0.6, repeat: Infinity, delay: 0.2 }}
                         />
                         <motion.div
                           className="forensiq-chatbot-typing-dot"
                           animate={{ y: [0, -8, 0] }}
-                          transition={{
-                            duration: 0.6,
-                            repeat: Infinity,
-                            delay: 0.4,
-                          }}
+                          transition={{ duration: 0.6, repeat: Infinity, delay: 0.4 }}
                         />
                       </div>
                     </motion.div>
@@ -533,20 +453,15 @@ Be conversational, friendly, and enthusiastic. Use emojis occasionally but not e
                     <motion.button
                       onClick={handleSend}
                       disabled={!input.trim() || isTyping}
-                      whileHover={{
-                        scale: input.trim() && !isTyping ? 1.05 : 1,
-                      }}
+                      whileHover={{ scale: input.trim() && !isTyping ? 1.05 : 1 }}
                       whileTap={{ scale: input.trim() && !isTyping ? 0.95 : 1 }}
-                      className={`forensiq-chatbot-send-btn ${
-                        input.trim() && !isTyping ? "active" : ""
-                      }`}
+                      className={`forensiq-chatbot-send-btn ${input.trim() && !isTyping ? 'active' : ''}`}
                     >
                       <Send size={20} />
                     </motion.button>
                   </div>
                   <p className="forensiq-chatbot-hint">
-                    Press <kbd className="forensiq-chatbot-kbd">Enter</kbd> to
-                    send • Powered by Claude AI
+                    Press <kbd className="forensiq-chatbot-kbd">Enter</kbd> to send • Powered by Claude AI
                   </p>
                 </div>
               </>
