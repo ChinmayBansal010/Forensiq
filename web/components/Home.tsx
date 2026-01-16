@@ -715,6 +715,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
               role="AI-ML Lead"
               specialty="Neural Architecture"
               avatar="CB"
+              image="/chinmay.jpg"
               color="blue"
               gradient="from-blue-500 to-cyan-500"
             />
@@ -723,6 +724,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
               role="Frontend Lead"
               specialty="Interface Design"
               avatar="DL"
+              image="/daksh.jpg"
               color="violet"
               gradient="from-violet-500 to-purple-500"
             />
@@ -731,6 +733,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
               role="Design Lead"
               specialty="Visual Systems"
               avatar="MG"
+              image="/moksh.jpg"
               color="pink"
               gradient="from-pink-500 to-rose-500"
             />
@@ -739,6 +742,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
               role="Backend Lead"
               specialty="Core Infrastructure"
               avatar="SB"
+              image="/shivam.jpg"
               color="emerald"
               gradient="from-emerald-500 to-teal-500"
             />
@@ -955,6 +959,7 @@ interface CreatorCardProps {
   role: string;
   specialty: string;
   avatar: string;
+  image?: string;
   color: "blue" | "violet" | "pink" | "emerald";
   gradient: string;
 }
@@ -964,6 +969,7 @@ const CreatorCard: React.FC<CreatorCardProps> = ({
   role,
   specialty,
   avatar,
+  image,
   color,
   gradient,
 }) => {
@@ -1016,7 +1022,7 @@ const CreatorCard: React.FC<CreatorCardProps> = ({
         {/* Avatar with geometric pattern */}
         <div className="mb-6 relative">
           <div
-            className={`w-32 h-32 mx-auto rounded-2xl relative overflow-hidden bg-gradient-to-br ${gradient} p-[2px] group-hover:scale-110 transition-transform duration-500`}
+            className={`w-48 h-48 mx-auto rounded-2xl relative overflow-hidden bg-gradient-to-br ${gradient} p-[2px] group-hover:scale-110 transition-transform duration-500`}
             style={{
               boxShadow: `0 0 40px ${colorMap.glow}`,
             }}
@@ -1024,44 +1030,77 @@ const CreatorCard: React.FC<CreatorCardProps> = ({
             <div
               className="w-full h-full rounded-2xl flex items-center justify-center relative overflow-hidden"
               style={{
-                background:
-                  "linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.95) 100%)",
+                background: image
+                  ? "#0a0e1a"
+                  : "linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.95) 100%)",
               }}
             >
-              {/* Geometric background pattern */}
-              <div
-                className="absolute inset-0 opacity-20"
-                style={{
-                  backgroundImage: `
-                    linear-gradient(45deg, ${colorMap.bg} 25%, transparent 25%),
-                    linear-gradient(-45deg, ${colorMap.bg} 25%, transparent 25%),
-                    linear-gradient(45deg, transparent 75%, ${colorMap.bg} 75%),
-                    linear-gradient(-45deg, transparent 75%, ${colorMap.bg} 75%)
-                  `,
-                  backgroundSize: "20px 20px",
-                  backgroundPosition: "0 0, 0 10px, 10px -10px, -10px 0px",
-                }}
-              />
+              {image ? (
+                // Display image if provided
+                <>
+                  <img
+                    src={image}
+                    alt={name}
+                    className="w-full h-full object-cover object-top"
+                    style={{
+                      objectPosition: "center top",
+                    }}
+                  />
+                  {/* Color overlay on image */}
+                  <div
+                    className="absolute inset-0 opacity-20 group-hover:opacity-40 transition-opacity duration-500 pointer-events-none"
+                    style={{
+                      background: `linear-gradient(135deg, ${colorMap.glow} 0%, transparent 100%)`,
+                    }}
+                  />
+                  {/* Scan line effect on image */}
+                  <div
+                    className="absolute inset-0 opacity-20 group-hover:opacity-40 pointer-events-none"
+                    style={{
+                      background: `linear-gradient(180deg, transparent 0%, ${colorMap.bg} 50%, transparent 100%)`,
+                      animation: "scan 3s linear infinite",
+                    }}
+                  />
+                </>
+              ) : (
+                // Fallback to initials if no image
+                <>
+                  {/* Geometric background pattern */}
+                  <div
+                    className="absolute inset-0 opacity-20"
+                    style={{
+                      backgroundImage: `
+                        linear-gradient(45deg, ${colorMap.bg} 25%, transparent 25%),
+                        linear-gradient(-45deg, ${colorMap.bg} 25%, transparent 25%),
+                        linear-gradient(45deg, transparent 75%, ${colorMap.bg} 75%),
+                        linear-gradient(-45deg, transparent 75%, ${colorMap.bg} 75%)
+                      `,
+                      backgroundSize: "20px 20px",
+                      backgroundPosition: "0 0, 0 10px, 10px -10px, -10px 0px",
+                    }}
+                  />
 
-              {/* Avatar initials */}
-              <span
-                className={`text-4xl font-black ${colorMap.text} relative z-10`}
-                style={{
-                  fontFamily: '"Orbitron", monospace',
-                  textShadow: `0 0 20px ${colorMap.glow}`,
-                }}
-              >
-                {avatar}
-              </span>
+                  {/* Avatar initials */}
+                  <span
+                    className={`text-4xl font-black ${colorMap.text} relative z-10`}
+                    style={{
+                      fontFamily: '"Orbitron", monospace',
+                      textShadow: `0 0 20px ${colorMap.glow}`,
+                    }}
+                  >
+                    {avatar}
+                  </span>
 
-              {/* Scan line effect */}
-              <div
-                className="absolute inset-0 opacity-30 group-hover:animate-pulse"
-                style={{
-                  background: `linear-gradient(180deg, transparent 0%, ${colorMap.bg} 50%, transparent 100%)`,
-                  animation: "scan 3s linear infinite",
-                }}
-              />
+                  {/* Scan line effect */}
+                  <div
+                    className="absolute inset-0 opacity-30 group-hover:animate-pulse"
+                    style={{
+                      background: `linear-gradient(180deg, transparent 0%, ${colorMap.bg} 50%, transparent 100%)`,
+                      animation: "scan 3s linear infinite",
+                    }}
+                  />
+                </>
+              )}
             </div>
           </div>
 
