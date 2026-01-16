@@ -5,6 +5,7 @@ import {
   Navigate,
   useParams,
   useNavigate,
+  useLocation,
 } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
@@ -13,6 +14,7 @@ import Auth from "./components/Auth";
 import Dashboard from "./components/Dashboard";
 import ProcessingView from "./components/ProcessingView";
 import ProjectViewer from "./components/ProjectViewer";
+import Chatbot from "./components/Chatbot";
 
 import { auth } from "./firebase";
 import { useAuthState } from "react-firebase-hooks/auth";
@@ -37,7 +39,8 @@ const ProtectedRoute = ({ children }: { children: React.ReactElement }) => {
   return children;
 };
 
-const PublicOnlyRoute = ({ children }: { children: React.ReactElement }) => {
+// Auth page only - redirects logged-in users away from login/signup
+const AuthOnlyRoute = ({ children }: { children: React.ReactElement }) => {
   const [user, loading] = useAuthState(auth);
 
   if (loading) return null;
@@ -85,6 +88,10 @@ const ViewerPage = () => {
 const App: React.FC = () => {
   const [user] = useAuthState(auth);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Determine if chatbot should be shown
+  const showChatbot = true; // Always show chatbot on all pages
 
   return (
     <div className="bg-[#0f172a] text-white min-h-screen font-sans selection:bg-blue-500/30">
@@ -106,23 +113,19 @@ const App: React.FC = () => {
       <main>
         <Routes>
 
-          {/* HOME */}
+          {/* HOME - Accessible to both logged-in and logged-out users */}
           <Route
             path="/"
-            element={
-              <PublicOnlyRoute>
-                <Home onGetStarted={() => navigate("/auth?mode=login")} />
-              </PublicOnlyRoute>
-            }
+            element={<Home onGetStarted={() => navigate(user ? "/dashboard" : "/auth?mode=login")} />}
           />
 
-          {/* AUTH */}
+          {/* AUTH - Only accessible when logged out */}
           <Route
             path="/auth"
             element={
-              <PublicOnlyRoute>
+              <AuthOnlyRoute>
                 <Auth />
-              </PublicOnlyRoute>
+              </AuthOnlyRoute>
             }
           />
 
@@ -161,6 +164,9 @@ const App: React.FC = () => {
 
         </Routes>
       </main>
+
+      {/* Global Chatbot - Available on all pages */}
+      {showChatbot && <Chatbot />}
     </div>
   );
 };
