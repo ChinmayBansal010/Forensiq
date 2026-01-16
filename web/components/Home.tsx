@@ -376,25 +376,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                   </p>
                 </div>
 
-                {/* Key highlights with icons */}
-                <div className="grid md:grid-cols-3 gap-6 py-8">
-                  <HighlightItem
-                    icon={Target}
-                    text="Sub-millimeter precision reconstruction"
-                    color="blue"
-                  />
-                  <HighlightItem
-                    icon={Shield}
-                    text="ISO 27001:2022 certified security"
-                    color="violet"
-                  />
-                  <HighlightItem
-                    icon={Globe}
-                    text="Trusted across 45+ countries"
-                    color="pink"
-                  />
-                </div>
-
+                
                 {/* Technology description */}
                 <div className="space-y-6 pt-6 border-t border-slate-700/50">
                   <p className="text-lg text-slate-300 leading-relaxed">
