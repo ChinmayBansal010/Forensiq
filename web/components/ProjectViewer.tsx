@@ -1,45 +1,38 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import SceneViewer from "./SceneViewer";
 import TimelineSlider from "./TimelineSlider";
 import EventList from "./EventList";
 import InfoPanel from "./InfoPanel";
 import { SceneData, Trajectory, TimelineEvent } from "../types";
-import { Loader2, AlertCircle, ArrowLeft } from "lucide-react";
+import { Loader2, AlertCircle, ArrowLeft, Info, Eye, EyeOff, Layers } from "lucide-react";
 
 interface ProjectViewerProps {
   jobId: string;
   onBack: () => void;
 }
 
-const API_BASE =
-  import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
 
 const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack }) => {
-  // ---------------------------
   // Data State
-  // ---------------------------
   const [sceneData, setSceneData] = useState<SceneData | null>(null);
   const [trajectories, setTrajectories] = useState<Trajectory[]>([]);
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // ---------------------------
   // Playback State
-  // ---------------------------
   const [currentFrame, setCurrentFrame] = useState(0);
   const [totalFrames, setTotalFrames] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
 
-  // ---------------------------
-  // Interaction
-  // ---------------------------
-  const [selectedTrajectoryId, setSelectedTrajectoryId] =
-    useState<string | null>(null);
+  // UI State
+  const [selectedTrajectoryId, setSelectedTrajectoryId] = useState<string | null>(null);
+  const [showEventList, setShowEventList] = useState(true);
+  const [showInfoPanel, setShowInfoPanel] = useState(true);
 
-  // ---------------------------
   // Load results
-  // ---------------------------
   useEffect(() => {
     let cancelled = false;
 
@@ -68,42 +61,30 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack }) => {
         setLoading(false);
       } catch (e) {
         if (cancelled) return;
-        const message =
-          e instanceof Error ? e.message : "Unknown error occurred";
+        const message = e instanceof Error ? e.message : "Unknown error occurred";
         setError(message);
         setLoading(false);
       }
     };
 
     loadResults();
-
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [jobId]);
 
-  // ---------------------------
   // Playback loop
-  // ---------------------------
   useEffect(() => {
     if (!isPlaying || totalFrames <= 1) return;
 
     const intervalId = window.setInterval(() => {
-      setCurrentFrame((prev) =>
-        prev >= totalFrames - 1 ? 0 : prev + 1
-      );
+      setCurrentFrame((prev) => (prev >= totalFrames - 1 ? 0 : prev + 1));
     }, 100);
 
     return () => clearInterval(intervalId);
   }, [isPlaying, totalFrames]);
 
-  // ---------------------------
   // Handlers
-  // ---------------------------
   const handleTogglePlay = useCallback(() => {
-    if (totalFrames > 1) {
-      setIsPlaying((p) => !p);
-    }
+    if (totalFrames > 1) setIsPlaying((p) => !p);
   }, [totalFrames]);
 
   const handleFrameChange = useCallback((frame: number) => {
@@ -111,66 +92,113 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack }) => {
     setIsPlaying(false);
   }, []);
 
-  const handleEventClick = useCallback(
-    (frame: number, trajectoryId: string) => {
-      setCurrentFrame(frame);
-      setSelectedTrajectoryId(trajectoryId);
-      setIsPlaying(false);
-    },
-    []
-  );
+  const handleEventClick = useCallback((frame: number, trajectoryId: string) => {
+    setCurrentFrame(frame);
+    setSelectedTrajectoryId(trajectoryId);
+    setIsPlaying(false);
+  }, []);
 
-  // ---------------------------
   // Loading UI
-  // ---------------------------
   if (loading) {
     return (
-      <div className="w-full h-full bg-slate-900 flex flex-col items-center justify-center text-white">
-        <Loader2 className="animate-spin mb-4" size={48} />
-        <h2 className="text-xl font-semibold">
-          Loading Reconstruction Results…
-        </h2>
+      <div className="w-full h-full bg-gradient-to-br from-slate-950 via-blue-950 to-slate-950 flex flex-col items-center justify-center text-white">
+        <motion.div
+          animate={{ rotate: 360 }}
+          transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+        >
+          <Loader2 className="w-16 h-16 text-blue-400 mb-4" />
+        </motion.div>
+        <h2 className="text-2xl font-bold mb-2">Loading Reconstruction</h2>
+        <p className="text-slate-400 text-sm">Please wait...</p>
       </div>
     );
   }
 
-  // ---------------------------
   // Error UI
-  // ---------------------------
   if (error || !sceneData || totalFrames === 0) {
     return (
-      <div className="w-full h-full bg-slate-900 flex flex-col items-center justify-center text-red-400">
-        <AlertCircle size={48} className="mb-4" />
-        <h2 className="text-xl font-bold">Failed to Load Project</h2>
-        <p className="mt-2 text-sm text-center max-w-md">
+      <div className="w-full h-full bg-gradient-to-br from-slate-950 via-red-950 to-slate-950 flex flex-col items-center justify-center text-white p-8">
+        <motion.div
+          initial={{ scale: 0 }}
+          animate={{ scale: 1 }}
+          transition={{ type: "spring" }}
+        >
+          <AlertCircle size={64} className="text-red-400 mb-6" />
+        </motion.div>
+        <h2 className="text-3xl font-black mb-3">Failed to Load Project</h2>
+        <p className="text-slate-400 text-center max-w-md mb-6">
           {error || "No frames available for this reconstruction."}
         </p>
-        <button
+        <motion.button
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
           onClick={onBack}
-          className="mt-6 px-4 py-2 rounded bg-slate-800 hover:bg-slate-700 text-white"
+          className="px-6 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-bold transition-all shadow-lg"
         >
           Back to Dashboard
-        </button>
+        </motion.button>
       </div>
     );
   }
 
-  // ---------------------------
   // Main View
-  // ---------------------------
   return (
-    <div className="relative w-full h-screen overflow-hidden bg-black pt-16">
-      {/* Back Button */}
-      <button
-        onClick={onBack}
-        className="absolute top-20 left-4 z-30 bg-slate-900/80 p-2 rounded-full text-white hover:bg-slate-800 border border-slate-700 backdrop-blur"
+    <div className="relative w-full h-screen overflow-hidden bg-black">
+      
+      {/* Top Bar */}
+      <motion.div
+        initial={{ y: -100 }}
+        animate={{ y: 0 }}
+        className="absolute top-0 left-0 right-0 h-16 bg-gradient-to-b from-slate-900/95 to-slate-900/80 backdrop-blur-xl border-b border-slate-700/50 z-40 flex items-center justify-between px-6"
       >
-        <ArrowLeft size={20} />
-      </button>
+        <div className="flex items-center gap-4">
+          <motion.button
+            whileHover={{ scale: 1.05, x: -2 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={onBack}
+            className="p-2 bg-slate-800/50 hover:bg-slate-700/50 rounded-xl border border-slate-700/50 text-white transition-all flex items-center gap-2"
+          >
+            <ArrowLeft size={20} />
+            <span className="text-sm font-bold">Back</span>
+          </motion.button>
 
-      {/* Scene */}
-      <div className="flex h-full">
-        <div className="flex-1 relative">
+          <div className="h-8 w-px bg-slate-700/50" />
+
+          <div>
+            <h1 className="text-lg font-black text-white" style={{ fontFamily: '"Orbitron", monospace' }}>
+              3D Reconstruction Viewer
+            </h1>
+            <p className="text-xs text-slate-400 font-mono">Job: {jobId}</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <ViewToggleButton
+            active={showInfoPanel}
+            onClick={() => setShowInfoPanel(!showInfoPanel)}
+            icon={showInfoPanel ? <Eye size={18} /> : <EyeOff size={18} />}
+            label="Info Panel"
+          />
+          <ViewToggleButton
+            active={showEventList}
+            onClick={() => setShowEventList(!showEventList)}
+            icon={<Layers size={18} />}
+            label="Events"
+          />
+        </div>
+      </motion.div>
+
+      {/* Main Content */}
+      <div className="flex h-full pt-16">
+        
+        {/* Scene Viewer */}
+        <motion.div
+          className="flex-1 relative"
+          animate={{ 
+            marginRight: showEventList ? '320px' : '0px'
+          }}
+          transition={{ type: "spring", damping: 20 }}
+        >
           <SceneViewer
             sceneData={sceneData}
             trajectories={trajectories}
@@ -178,34 +206,93 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack }) => {
             selectedTrajectoryId={selectedTrajectoryId}
           />
 
-          <InfoPanel
-            selectedTrajectoryId={selectedTrajectoryId}
-            trajectories={trajectories}
-            currentFrame={currentFrame}
-          />
-        </div>
+          {/* Info Panel Overlay */}
+          <AnimatePresence>
+            {showInfoPanel && selectedTrajectoryId && (
+              <InfoPanel
+                selectedTrajectoryId={selectedTrajectoryId}
+                trajectories={trajectories}
+                currentFrame={currentFrame}
+                onClose={() => setSelectedTrajectoryId(null)}
+              />
+            )}
+          </AnimatePresence>
 
-        {/* Timeline Events */}
-        <div className="w-80 h-full relative z-20">
-          <EventList
-            events={timelineEvents}
-            currentFrame={currentFrame}
-            onEventClick={handleEventClick}
-          />
-        </div>
+          {/* Frame Counter Overlay */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="absolute top-4 right-4 px-4 py-2 bg-slate-900/90 backdrop-blur-xl rounded-xl border border-slate-700/50 shadow-xl"
+          >
+            <p className="text-xs text-slate-400 mb-1 font-bold">Current Frame</p>
+            <p className="text-2xl font-mono font-black text-blue-400">
+              {currentFrame.toString().padStart(4, '0')}
+            </p>
+          </motion.div>
+        </motion.div>
+
+        {/* Event List Sidebar */}
+        <AnimatePresence>
+          {showEventList && (
+            <motion.div
+              initial={{ x: 320 }}
+              animate={{ x: 0 }}
+              exit={{ x: 320 }}
+              transition={{ type: "spring", damping: 20 }}
+              className="fixed top-16 right-0 h-[calc(100vh-64px)] w-80 z-30"
+            >
+              <EventList
+                events={timelineEvents}
+                currentFrame={currentFrame}
+                onEventClick={handleEventClick}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
-      {/* Playback */}
-      <div className="absolute bottom-0 left-0 right-80 z-30">
+
+      {/* Timeline Slider */}
+      <div className="absolute bottom-0 left-0 right-0 z-40">
         <TimelineSlider
           currentFrame={currentFrame}
           totalFrames={totalFrames}
           isPlaying={isPlaying}
+          events={timelineEvents}
           onFrameChange={handleFrameChange}
           onTogglePlay={handleTogglePlay}
         />
       </div>
+
+      {/* Custom Fonts */}
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&display=swap');
+      `}</style>
     </div>
   );
 };
+
+// Helper Component
+const ViewToggleButton: React.FC<{
+  active: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  label: string;
+}> = ({ active, onClick, icon, label }) => (
+  <motion.button
+    whileHover={{ scale: 1.05 }}
+    whileTap={{ scale: 0.95 }}
+    onClick={onClick}
+    className={`
+      px-3 py-2 rounded-xl border transition-all flex items-center gap-2 text-sm font-bold
+      ${active 
+        ? 'bg-blue-500/20 border-blue-500/50 text-blue-400' 
+        : 'bg-slate-800/30 border-slate-700/50 text-slate-400 hover:text-white'
+      }
+    `}
+  >
+    {icon}
+    <span className="hidden md:inline">{label}</span>
+  </motion.button>
+);
 
 export default ProjectViewer;
