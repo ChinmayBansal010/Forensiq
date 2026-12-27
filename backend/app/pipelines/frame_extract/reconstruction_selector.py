@@ -51,10 +51,12 @@ def select_reconstruction_frames(
         if sharpness >= blur_threshold:
             selected_paths.append(image_path)
 
-    if len(selected_paths) < 20:
+    minimum_sharp_frames = max(20, int(len(sampled_paths) * 0.7))
+    if len(selected_paths) < minimum_sharp_frames:
         logger.warning(
-            "Only %s sharp frames passed filtering; using sampled frames without blur filtering",
+            "Only %s of %s sampled frames passed blur filtering; using sampled frames to preserve coverage",
             len(selected_paths),
+            len(sampled_paths),
         )
         selected_paths = [
             path for path in sampled_paths
