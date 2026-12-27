@@ -22,6 +22,7 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Playback State
   const [currentFrame, setCurrentFrame] = useState(0);
@@ -45,32 +46,51 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
         setCurrentFrame(0);
         setSelectedTrajectoryId(null);
 
-        const res = await fetch(`${API_BASE}/results/${jobId}`);
-        if (!res.ok) {
-          throw new Error("Failed to load reconstruction results");
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 60000);
+
+        try {
+          const res = await fetch(`${API_BASE}/results/${jobId}`, {
+            signal: controller.signal,
+          });
+          if (!res.ok) {
+            const detail = await res.text();
+            throw new Error(
+              `Failed to load reconstruction results (${res.status})${detail ? `: ${detail.slice(0, 240)}` : ""}`,
+            );
+          }
+
+          const data = await res.json();
+          if (cancelled) return;
+
+          if (!data.scene || !Array.isArray(data.scene.frames) || data.scene.frames.length === 0) {
+            throw new Error("The backend returned no reconstruction frames. Check the job processing status and backend logs.");
+          }
+
+          setSceneData(data.scene);
+          setTrajectories(Array.isArray(data.trajectories) ? data.trajectories : []);
+          setTimelineEvents(Array.isArray(data.timeline) ? data.timeline : []);
+          setTotalFrames(data.scene.frames.length);
+        } finally {
+          window.clearTimeout(timeoutId);
         }
-
-        const data = await res.json();
-        if (cancelled) return;
-
-        const frames = data.scene?.frames ?? [];
-
-        setSceneData(data.scene);
-        setTrajectories(data.trajectories ?? []);
-        setTimelineEvents(data.timeline ?? []);
-        setTotalFrames(frames.length);
-        setLoading(false);
       } catch (e) {
         if (cancelled) return;
-        const message = e instanceof Error ? e.message : "Unknown error occurred";
+        const message =
+          e instanceof DOMException && e.name === "AbortError"
+            ? "The backend did not return reconstruction data within 60 seconds. Check that the backend is running and VITE_API_BASE points to it."
+            : e instanceof Error
+              ? e.message
+              : "Unknown error occurred";
         setError(message);
-        setLoading(false);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     };
 
     loadResults();
     return () => { cancelled = true; };
-  }, [jobId]);
+  }, [jobId, reloadKey]);
 
   // Playback loop
   useEffect(() => {
@@ -130,6 +150,21 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
         <p className="text-slate-400 text-center max-w-md mb-6">
           {error || "No frames available for this reconstruction."}
         </p>
+        <div className="mb-6 flex flex-wrap justify-center gap-3">
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => {
+              setSceneData(null);
+              setError(null);
+              setLoading(true);
+              setReloadKey((value) => value + 1);
+            }}
+            className="px-6 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-bold transition-all shadow-lg"
+          >
+            Retry Loading
+          </motion.button>
+        </div>
         <motion.button
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
