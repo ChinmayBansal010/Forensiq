@@ -1,0 +1,405 @@
+import logging
+import os
+import random
+from pathlib import Path
+
+import cv2
+import numpy as np
+import torch
+import torch.nn.functional as F
+from scipy.spatial import cKDTree
+from gsplat import rasterization
+from gsplat.strategy import DefaultStrategy
+
+from app.pipelines.sfm.colmap_io import qvec2rotmat, read_model
+
+logger = logging.getLogger(__name__)
+
+_SH_C0 = 0.28209479177387814
+
+
+def _camera_parameters(camera):
+    params = np.asarray(camera.params, dtype=np.float64)
+    model = camera.model
+
+    if model == "SIMPLE_PINHOLE":
+        fx = fy = params[0]
+        cx, cy = params[1:3]
+        distortion = None
+    elif model == "PINHOLE":
+        fx, fy, cx, cy = params[:4]
+        distortion = None
+    elif model == "SIMPLE_RADIAL":
+        fx = fy = params[0]
+        cx, cy = params[1:3]
+        distortion = np.asarray([params[3]], dtype=np.float64)
+    elif model == "RADIAL":
+        fx = fy = params[0]
+        cx, cy = params[1:3]
+        distortion = np.asarray(params[3:5], dtype=np.float64)
+    elif model == "OPENCV":
+        fx, fy, cx, cy = params[:4]
+        distortion = np.asarray(params[4:8], dtype=np.float64)
+    elif model == "FULL_OPENCV":
+        fx, fy, cx, cy = params[:4]
+        distortion = np.asarray(params[4:12], dtype=np.float64)
+    elif model == "OPENCV_FISHEYE":
+        fx, fy, cx, cy = params[:4]
+        distortion = np.asarray(params[4:8], dtype=np.float64)
+    else:
+        raise ValueError(
+            f"Gaussian training does not support COLMAP camera model {model}"
+        )
+
+    intrinsics = np.asarray(
+        [[fx, 0.0, cx], [0.0, fy, cy], [0.0, 0.0, 1.0]],
+        dtype=np.float32,
+    )
+    return intrinsics, distortion
+
+
+def _load_training_image(image_path, camera, max_image_size, device):
+    image = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
+    if image is None:
+        raise RuntimeError(f"Unable to read COLMAP training image: {image_path}")
+
+    intrinsics, distortion = _camera_parameters(camera)
+
+    if distortion is not None:
+        if camera.model == "OPENCV_FISHEYE":
+            image = cv2.fisheye.undistortImage(
+                image,
+                intrinsics,
+                distortion.reshape(4, 1),
+                Knew=intrinsics,
+            )
+        else:
+            image = cv2.undistort(image, intrinsics, distortion)
+
+    height, width = image.shape[:2]
+    factor = min(1.0, float(max_image_size) / max(width, height))
+    if factor < 1.0:
+        new_width = max(1, int(round(width * factor)))
+        new_height = max(1, int(round(height * factor)))
+        image = cv2.resize(
+            image,
+            (new_width, new_height),
+            interpolation=cv2.INTER_AREA,
+        )
+        intrinsics[0, :] *= new_width / width
+        intrinsics[1, :] *= new_height / height
+
+    image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+    target = torch.from_numpy(image).to(device=device, dtype=torch.float32) / 255.0
+    target = target.unsqueeze(0)
+    return target, torch.from_numpy(intrinsics).to(device=device).unsqueeze(0)
+
+
+def _ssim_loss(prediction, target):
+    prediction = prediction.permute(0, 3, 1, 2)
+    target = target.permute(0, 3, 1, 2)
+
+    mu_x = F.avg_pool2d(prediction, 3, stride=1, padding=1)
+    mu_y = F.avg_pool2d(target, 3, stride=1, padding=1)
+    sigma_x = F.avg_pool2d(prediction * prediction, 3, 1, 1) - mu_x * mu_x
+    sigma_y = F.avg_pool2d(target * target, 3, 1, 1) - mu_y * mu_y
+    sigma_xy = F.avg_pool2d(prediction * target, 3, 1, 1) - mu_x * mu_y
+
+    c1 = 0.01 ** 2
+    c2 = 0.03 ** 2
+    numerator = (2 * mu_x * mu_y + c1) * (2 * sigma_xy + c2)
+    denominator = (mu_x.square() + mu_y.square() + c1) * (
+        sigma_x + sigma_y + c2
+    )
+    return 1.0 - (numerator / denominator.clamp_min(1e-8)).mean()
+
+
+def _initial_gaussians(points, max_points, device):
+    valid_points = [
+        point
+        for point in points.values()
+        if len(point.image_ids) >= 2
+        and np.isfinite(point.xyz).all()
+        and np.isfinite(point.error)
+    ]
+    valid_points.sort(
+        key=lambda point: (-len(point.image_ids), float(point.error))
+    )
+
+    if len(valid_points) > max_points:
+        valid_points = valid_points[:max_points]
+
+    if len(valid_points) < 32:
+        raise RuntimeError(
+            f"COLMAP produced only {len(valid_points)} usable 3D points; "
+            "at least 32 are required for Gaussian initialization."
+        )
+
+    xyz = np.asarray([point.xyz for point in valid_points], dtype=np.float32)
+    rgb = np.asarray([point.rgb for point in valid_points], dtype=np.float32) / 255.0
+
+    distances, _ = cKDTree(xyz).query(xyz, k=min(4, len(xyz)))
+    if distances.ndim == 1:
+        distances = distances[:, None]
+    nearest = np.maximum(
+        np.mean(np.square(distances[:, 1:]), axis=1) ** 0.5,
+        1e-4,
+    )
+    log_scales = np.log(nearest * 0.5).astype(np.float32)
+
+    means = torch.from_numpy(xyz).to(device)
+    colors = torch.from_numpy(np.clip(rgb, 0.01, 0.99)).to(device)
+    scales = torch.from_numpy(
+        np.repeat(log_scales[:, None], 3, axis=1)
+    ).to(device)
+
+    return means, colors, scales
+
+
+def _write_gaussian_ply(path, params):
+    with torch.no_grad():
+        means = params["means"].detach().float().cpu().numpy()
+        scales = params["scales"].detach().float().cpu().numpy()
+        quats = F.normalize(params["quats"].detach().float(), dim=-1).cpu().numpy()
+        opacities = params["opacities"].detach().float().cpu().numpy()
+        rgb = torch.sigmoid(params["colors"].detach()).float().cpu().numpy()
+
+    keep = 1.0 / (1.0 + np.exp(-np.clip(opacities, -30.0, 30.0))) > 0.005
+    means = means[keep]
+    scales = scales[keep]
+    quats = quats[keep]
+    opacities = opacities[keep]
+    rgb = rgb[keep]
+
+    if len(means) == 0:
+        raise RuntimeError("Gaussian optimization produced no visible splats.")
+
+    sh_dc = (rgb - 0.5) / _SH_C0
+    normals = np.zeros_like(means, dtype=np.float32)
+    columns = np.concatenate(
+        [means, normals, sh_dc, opacities[:, None], scales, quats],
+        axis=1,
+    ).astype(np.float32)
+
+    header = [
+        "ply",
+        "format ascii 1.0",
+        f"element vertex {len(columns)}",
+        "property float x",
+        "property float y",
+        "property float z",
+        "property float nx",
+        "property float ny",
+        "property float nz",
+        "property float f_dc_0",
+        "property float f_dc_1",
+        "property float f_dc_2",
+        "property float opacity",
+        "property float scale_0",
+        "property float scale_1",
+        "property float scale_2",
+        "property float rot_0",
+        "property float rot_1",
+        "property float rot_2",
+        "property float rot_3",
+        "end_header",
+    ]
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="ascii") as file:
+        file.write("\n".join(header) + "\n")
+        np.savetxt(file, columns, fmt="%.7g")
+
+
+def train_gaussian_splats(
+    model_dir: Path,
+    image_dir: Path,
+    output_path: Path,
+) -> dict:
+    if not torch.cuda.is_available():
+        raise RuntimeError("CUDA is required for Gaussian Splatting training.")
+
+    device = torch.device("cuda")
+    torch.set_float32_matmul_precision("high")
+
+    cameras, images, points = read_model(str(model_dir), ext=".bin")
+    if not images:
+        raise RuntimeError("COLMAP sparse model contains no registered images.")
+
+    max_points = int(os.getenv("GSPLAT_MAX_INITIAL_GAUSSIANS", "50000"))
+    max_gaussians = int(os.getenv("GSPLAT_MAX_GAUSSIANS", "120000"))
+    max_steps = int(os.getenv("GSPLAT_MAX_STEPS", "7000"))
+    max_image_size = int(os.getenv("GSPLAT_MAX_IMAGE_SIZE", "960"))
+
+    means, initial_colors, initial_scales = _initial_gaussians(
+        points,
+        max_points=max_points,
+        device=device,
+    )
+
+    training_views = []
+    for image in sorted(images.values(), key=lambda item: item.name):
+        image_path = image_dir / image.name
+        if not image_path.is_file():
+            logger.warning("Skipping missing COLMAP image: %s", image_path)
+            continue
+
+        camera = cameras[image.camera_id]
+        rotation = qvec2rotmat(image.qvec).astype(np.float32)
+        viewmat = np.eye(4, dtype=np.float32)
+        viewmat[:3, :3] = rotation
+        viewmat[:3, 3] = np.asarray(image.tvec, dtype=np.float32)
+
+        training_views.append(
+            {
+                "path": image_path,
+                "camera": camera,
+                "viewmat": torch.from_numpy(viewmat).to(device).unsqueeze(0),
+            }
+        )
+
+    if len(training_views) < 2:
+        raise RuntimeError(
+            "At least two registered COLMAP images must be available for training."
+        )
+
+    params = torch.nn.ParameterDict(
+        {
+            "means": torch.nn.Parameter(means),
+            "scales": torch.nn.Parameter(initial_scales),
+            "quats": torch.nn.Parameter(
+                torch.tensor(
+                    [1.0, 0.0, 0.0, 0.0],
+                    device=device,
+                ).repeat(len(means), 1)
+            ),
+            "opacities": torch.nn.Parameter(
+                torch.full(
+                    (len(means),),
+                    float(np.log(0.1 / 0.9)),
+                    device=device,
+                )
+            ),
+            "colors": torch.nn.Parameter(torch.logit(initial_colors)),
+        }
+    )
+
+    learning_rates = {
+        "means": 1.6e-4,
+        "scales": 5.0e-3,
+        "quats": 1.0e-3,
+        "opacities": 5.0e-2,
+        "colors": 2.5e-3,
+    }
+    optimizers = {
+        name: torch.optim.Adam(
+            [parameter],
+            lr=learning_rates[name],
+            eps=1e-15,
+            fused=True,
+        )
+        for name, parameter in params.items()
+    }
+
+    scene_extent = float(
+        torch.linalg.vector_norm(
+            params["means"].amax(dim=0) - params["means"].amin(dim=0)
+        ).item()
+    )
+    scene_extent = max(scene_extent, 1e-3)
+
+    strategy = DefaultStrategy(
+        grow_grad2d=0.0002,
+        prune_opa=0.005,
+        refine_start_iter=min(500, max(10, max_steps // 10)),
+        refine_stop_iter=max(1, int(max_steps * 0.85)),
+        refine_every=100,
+        reset_every=max(100, min(3000, max_steps // 2)),
+        pause_refine_after_reset=100,
+    )
+    strategy.check_sanity(params, optimizers)
+    strategy_state = strategy.initialize_state(scene_scale=scene_extent)
+
+    logger.info(
+        "Starting gsplat training: %d images, %d initial Gaussians, %d steps, image max %d",
+        len(training_views),
+        len(means),
+        max_steps,
+        max_image_size,
+    )
+
+    last_loss = None
+    for step in range(max_steps):
+        view = random.choice(training_views)
+        target, intrinsics = _load_training_image(
+            view["path"],
+            view["camera"],
+            max_image_size,
+            device,
+        )
+
+        rendered, _, info = rasterization(
+            means=params["means"],
+            quats=F.normalize(params["quats"], dim=-1),
+            scales=torch.exp(params["scales"]),
+            opacities=torch.sigmoid(params["opacities"]),
+            colors=torch.sigmoid(params["colors"]),
+            viewmats=view["viewmat"],
+            Ks=intrinsics,
+            width=target.shape[2],
+            height=target.shape[1],
+            packed=True,
+            sh_degree=None,
+            rasterize_mode="antialiased",
+        )
+
+        strategy.step_pre_backward(
+            params,
+            optimizers,
+            strategy_state,
+            step,
+            info,
+        )
+
+        loss = F.l1_loss(rendered, target) + 0.2 * _ssim_loss(rendered, target)
+        loss.backward()
+
+        if len(params["means"]) < max_gaussians:
+            strategy.step_post_backward(
+                params,
+                optimizers,
+                strategy_state,
+                step,
+                info,
+                packed=True,
+            )
+        elif strategy.refine_stop_iter > step:
+            strategy.refine_stop_iter = step
+
+        for optimizer in optimizers.values():
+            optimizer.step()
+            optimizer.zero_grad(set_to_none=True)
+
+        last_loss = float(loss.detach().item())
+        if (step + 1) % 100 == 0 or step == 0:
+            logger.info(
+                "gsplat step %d/%d | loss %.6f | Gaussians %d",
+                step + 1,
+                max_steps,
+                last_loss,
+                len(params["means"]),
+            )
+
+    torch.cuda.synchronize()
+    _write_gaussian_ply(output_path, params)
+
+    result = {
+        "iterations": max_steps,
+        "training_images": len(training_views),
+        "gaussian_count": int(len(params["means"])),
+        "exported_gaussian_count": sum(1 for _ in output_path.open("r", encoding="ascii") if False),
+        "final_loss": last_loss,
+        "model": str(output_path),
+    }
+    logger.info("Gaussian Splatting export completed: %s", output_path)
+    return result

@@ -7,6 +7,7 @@ from app.core.logger import get_logger
 from app.utils.video import normalize_video
 from app.pipelines.sfm.run_sfm import run_colmap_sfm
 from app.pipelines.sfm.parse_output import build_scene_json
+from app.pipelines.sfm.train_gaussians import train_gaussian_splats
 from app.pipelines.detection.run_detection import run_detection_and_projection
 from app.pipelines.tracking.trajectories import associate_events_to_trajectories
 from app.pipelines.reasoning.timeline import generate_timeline
@@ -61,6 +62,32 @@ def run_pipeline(job_id: str, uid: str):
             model_dir=best_model_dir,
             output_path=job_dir / "results" / "scene.json",
         )
+
+        update_stage(job_id, "GAUSSIAN_SPLATTING", uid)
+        gaussian_path = job_dir / "results" / "gaussian" / "point_cloud.ply"
+        try:
+            gaussian_result = train_gaussian_splats(
+                model_dir=best_model_dir,
+                image_dir=reconstruction_frames_dir,
+                output_path=gaussian_path,
+            )
+            with open(scene_path, "r", encoding="utf-8") as file:
+                scene = json.load(file)
+            scene.setdefault("assets", {})["gaussian_splats"] = (
+                f"/jobs/{job_id}/results/gaussian/point_cloud.ply"
+            )
+            with open(scene_path, "w", encoding="utf-8") as file:
+                json.dump(scene, file, indent=2)
+            logger.info(
+                "Gaussian Splatting completed for job %s: %s",
+                job_id,
+                gaussian_result,
+            )
+        except Exception:
+            logger.exception(
+                "Gaussian Splatting failed for job %s; continuing with COLMAP results",
+                job_id,
+            )
 
         update_stage(job_id, "DETECTION", uid)
         events_path = run_detection_and_projection(

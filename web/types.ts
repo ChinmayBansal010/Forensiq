@@ -10,8 +10,9 @@ export interface SceneCamera {
 
 export interface FrameData {
   image: string;
-  rotation: number[][]; // 3x3 matrix
-  translation: number[]; // [x, y, z]
+  rotation: number[][];
+  translation: number[];
+  camera_id?: number;
 }
 
 export interface ScenePoint {
@@ -21,16 +22,11 @@ export interface ScenePoint {
   error: number;
 }
 
-/* ---------- NEW ---------- */
-
 export interface SceneAssets {
-  dense_pointcloud?: string;   // URL to GLB
-  // future-proofing:
-  // gaussian_splats?: string;
-  // depth_maps?: string;
+  dense_pointcloud?: string;
+  gaussian_splats?: string;
+  depth_maps?: string;
 }
-
-/* ---------- Scene ---------- */
 
 export interface SceneData {
   camera: SceneCamera;
@@ -38,8 +34,6 @@ export interface SceneData {
   points: ScenePoint[];
   assets?: SceneAssets;
 }
-
-/* ---------- Trajectories ---------- */
 
 export interface TrajectoryPoint {
   frame: number;

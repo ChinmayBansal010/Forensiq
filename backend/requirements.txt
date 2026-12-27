@@ -15,6 +15,7 @@ torch
 torchvision
 torchaudio
 ultralytics
+gsplat==1.5.3
 
 # Utilities
 tqdm

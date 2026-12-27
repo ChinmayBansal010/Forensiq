@@ -1,39 +1,35 @@
-import React, { useMemo, useEffect  } from "react";
-import { Canvas } from "@react-three/fiber";
+import React, { useMemo, useEffect } from "react";
+import { Canvas, useLoader } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
-import { useLoader } from "@react-three/fiber";
+import { DropInViewer } from "@mkkellogg/gaussian-splats-3d";
 import * as THREE from "three";
 import { SceneData, Trajectory } from "../types";
 import { CameraFrustums } from "./CameraFrustums";
 
-/* ---------- Sparse Point Cloud ---------- */
+const API_BASE = (import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000").replace(/\/$/, "");
 
-
-const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+const resolveAssetUrl = (url: string) =>
+  /^https?:\/\//i.test(url) ? url : `${API_BASE}${url.startsWith("/") ? "" : "/"}${url}`;
 
 const ScenePoints = ({ points }: { points: SceneData["points"] }) => {
   const geometry = useMemo(() => {
     const geo = new THREE.BufferGeometry();
-
     const pos = new Float32Array(points.length * 3);
     const col = new Float32Array(points.length * 3);
 
-    points.forEach((p, i) => {
-      // COLMAP (OpenCV) → Three.js
-      pos[i * 3 + 0] = p.xyz[0];
-      pos[i * 3 + 1] = -p.xyz[1];
-      pos[i * 3 + 2] = -p.xyz[2];
-
-      col[i * 3 + 0] = p.rgb[0] / 255;
-      col[i * 3 + 1] = p.rgb[1] / 255;
-      col[i * 3 + 2] = p.rgb[2] / 255;
+    points.forEach((point, index) => {
+      pos[index * 3] = point.xyz[0];
+      pos[index * 3 + 1] = -point.xyz[1];
+      pos[index * 3 + 2] = -point.xyz[2];
+      col[index * 3] = point.rgb[0] / 255;
+      col[index * 3 + 1] = point.rgb[1] / 255;
+      col[index * 3 + 2] = point.rgb[2] / 255;
     });
 
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
     geo.computeBoundingSphere();
-
     return geo;
   }, [points]);
 
@@ -42,7 +38,7 @@ const ScenePoints = ({ points }: { points: SceneData["points"] }) => {
       <pointsMaterial
         size={0.22}
         vertexColors
-        sizeAttenuation={true}
+        sizeAttenuation
         transparent
         opacity={0.6}
       />
@@ -50,66 +46,58 @@ const ScenePoints = ({ points }: { points: SceneData["points"] }) => {
   );
 };
 
-/* ---------- Dense Point Cloud ---------- */
-
-const DenseMesh = ({ url }: { url: string }) => {
-  const geometry = useLoader(PLYLoader, url)
-
-  useEffect(() => {
-    geometry.computeVertexNormals()
-
-    // VERY IMPORTANT
-    if (!geometry.index) {
-      geometry.setIndex(
-        Array.from(
-          { length: geometry.attributes.position.count },
-          (_, i) => i
-        )
-      )
-    }
-
-    geometry.computeBoundingBox()
-    geometry.computeBoundingSphere()
-
-    console.log(
-      "Dense mesh vertices:",
-      geometry.attributes.position.count
-    )
-  }, [geometry])
-
-  return (
-    <mesh
-      geometry={geometry}
-      scale={[1, -1, -1]} // OpenCV → Three.js
-      frustumCulled={false}
-    >
-      <meshStandardMaterial
-        vertexColors
-        roughness={0.8}
-        metalness={0.0}
-        side={THREE.DoubleSide}
-      />
-    </mesh>
-  )
-}
-
 const DensePointCloud = ({ url }: { url: string }) => {
-  const geometry = useLoader(PLYLoader, url)
+  const geometry = useLoader(PLYLoader, resolveAssetUrl(url));
 
   return (
     <points geometry={geometry} scale={[1, -1, -1]}>
-      <pointsMaterial
-        size={0.02}
-        vertexColors
-        sizeAttenuation
-      />
+      <pointsMaterial size={0.02} vertexColors sizeAttenuation />
     </points>
-  )
-}
+  );
+};
 
+const GaussianSplatLayer = ({ url }: { url: string }) => {
+  const viewer = useMemo(
+    () =>
+      new DropInViewer({
+        gpuAcceleratedSort: false,
+        sharedMemoryForWorkers: false,
+        integerBasedSort: true,
+        halfPrecisionCovariancesOnGPU: true,
+        logLevel: 0,
+      }),
+    [],
+  );
 
+  useEffect(() => {
+    let disposed = false;
 
-/* ---------- Trajectories ---------- */
+    viewer
+      .addSplatScene(resolveAssetUrl(url), {
+        showLoadingUI: false,
+        progressiveLoad: true,
+        splatAlphaRemovalThreshold: 1,
+      })
+      .catch((error: unknown) => {
+        if (!disposed) {
+          console.error("Failed to load Gaussian Splat scene:", error);
+        }
+      });
+
+    return () => {
+      disposed = true;
+      void viewer.dispose();
+    };
+  }, [url, viewer]);
+
+  return (
+    <primitive
+      object={viewer}
+      scale={[1, -1, -1]}
+      dispose={null}
+    />
+  );
+};
 
 const Trajectories = ({
   trajectories,
@@ -118,28 +106,30 @@ const Trajectories = ({
   trajectories: Trajectory[];
   currentFrame: number;
 }) => {
-  const TRAIL = 15;
+  const trailLength = 15;
 
   return (
     <>
-      {trajectories.map(traj => {
-        const visible = traj.points.filter(
-          p => p.frame <= currentFrame && p.frame >= currentFrame - TRAIL
+      {trajectories.map((trajectory) => {
+        const visible = trajectory.points.filter(
+          (point) =>
+            point.frame <= currentFrame &&
+            point.frame >= currentFrame - trailLength,
         );
         if (visible.length < 2) return null;
 
-        const pts = visible.map(
-          p =>
+        const points = visible.map(
+          (point) =>
             new THREE.Vector3(
-              p.xyz[0],
-              -p.xyz[1],
-              -p.xyz[2]
-            )
+              point.xyz[0],
+              -point.xyz[1],
+              -point.xyz[2],
+            ),
         );
+        const geometry = new THREE.BufferGeometry().setFromPoints(points);
 
         return (
-          <line key={traj.id}>
-            <bufferGeometry setFromPoints={pts} />
+          <line key={trajectory.id} geometry={geometry}>
             <lineBasicMaterial color="#ff3333" />
           </line>
         );
@@ -147,8 +137,6 @@ const Trajectories = ({
     </>
   );
 };
-
-/* ---------- Per-frame Object Anchors ---------- */
 
 const FrameObjectAnchors = ({
   trajectories,
@@ -158,17 +146,19 @@ const FrameObjectAnchors = ({
   currentFrame: number;
 }) => (
   <>
-    {trajectories.map(traj => {
-      const p = traj.points.find(pt => pt.frame === currentFrame);
-      if (!p) return null;
+    {trajectories.map((trajectory) => {
+      const point = trajectory.points.find(
+        (item) => item.frame === currentFrame,
+      );
+      if (!point) return null;
 
       return (
         <mesh
-          key={traj.id}
+          key={trajectory.id}
           position={[
-            p.xyz[0],
-            -p.xyz[1],
-            -p.xyz[2],
+            point.xyz[0],
+            -point.xyz[1],
+            -point.xyz[2],
           ]}
         >
           <sphereGeometry args={[0.18, 16, 16]} />
@@ -178,8 +168,6 @@ const FrameObjectAnchors = ({
     })}
   </>
 );
-
-/* ---------- Main Viewer ---------- */
 
 interface SceneViewerProps {
   sceneData: SceneData;
@@ -193,6 +181,8 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
   trajectories,
   currentFrame,
 }) => {
+  const gaussianUrl = sceneData.assets?.gaussian_splats;
+
   return (
     <div className="w-full h-full">
       <Canvas
@@ -216,20 +206,13 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
         />
 
         <ambientLight intensity={0.4} />
-        <directionalLight
-          position={[5, 10, 5]}
-          intensity={1.2}
-          castShadow
-        />
+        <directionalLight position={[5, 10, 5]} intensity={1.2} castShadow />
 
-        {/* ---------- Scene ---------- */}
-
-        {sceneData.assets?.dense_pointcloud && (
+        {gaussianUrl ? (
+          <GaussianSplatLayer key={gaussianUrl} url={gaussianUrl} />
+        ) : sceneData.assets?.dense_pointcloud ? (
           <DensePointCloud url={sceneData.assets.dense_pointcloud} />
-        )}
-
-        {/* <DensePointCloud url={`${API_BASE}${sceneData.assets.dense_pointcloud}`} /> */}
-
+        ) : null}
 
         <ScenePoints points={sceneData.points} />
         <CameraFrustums scene={sceneData} />
