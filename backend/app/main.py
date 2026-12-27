@@ -53,6 +53,44 @@ async def add_security_headers(request: Request, call_next):
     request_id = uuid.uuid4().hex
     request.state.request_id = request_id
 
+    if request.method == "POST" and request.url.path.rstrip("/") == "/upload":
+        content_length = request.headers.get("content-length")
+        if not content_length:
+            return JSONResponse(
+                status_code=411,
+                content={"detail": "The upload request must include its content length."},
+                headers={
+                    "X-Request-ID": request_id,
+                    "X-Content-Type-Options": "nosniff",
+                    "Cache-Control": "no-store",
+                },
+            )
+
+        try:
+            request_size = int(content_length)
+        except ValueError:
+            return JSONResponse(
+                status_code=400,
+                content={"detail": "The upload content length is invalid."},
+                headers={
+                    "X-Request-ID": request_id,
+                    "X-Content-Type-Options": "nosniff",
+                    "Cache-Control": "no-store",
+                },
+            )
+
+        max_upload_bytes = int(os.getenv("MAX_UPLOAD_BYTES", str(500 * 1024 * 1024)))
+        if request_size > max_upload_bytes + 1024 * 1024:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": "The video is larger than the configured upload limit."},
+                headers={
+                    "X-Request-ID": request_id,
+                    "X-Content-Type-Options": "nosniff",
+                    "Cache-Control": "no-store",
+                },
+            )
+
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
