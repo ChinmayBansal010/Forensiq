@@ -75,8 +75,11 @@ const GaussianSplatLayer = ({
       gpuAcceleratedSort: false,
       sharedMemoryForWorkers: false,
       integerBasedSort: true,
+      enableSIMDInSort: true,
+      ignoreDevicePixelRatio: true,
+      freeIntermediateSplatData: true,
       halfPrecisionCovariancesOnGPU: false,
-      maxScreenSpaceSplatSize: 128,
+      maxScreenSpaceSplatSize: 96,
       logLevel: 0,
     });
 
@@ -87,7 +90,7 @@ const GaussianSplatLayer = ({
         format: SceneFormat.KSplat,
         showLoadingUI: false,
         progressiveLoad: true,
-        splatAlphaRemovalThreshold: 1,
+        splatAlphaRemovalThreshold: 8,
       })
       .then(() => {
         if (disposed || !activeViewer.splatMesh) return;
