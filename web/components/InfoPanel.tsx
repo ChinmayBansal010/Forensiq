@@ -207,12 +207,12 @@ const StatCard: React.FC<{
   label: string;
   value: string;
   delay: number;
-}> = ({ icon, label, value, gradient, delay }) => (
+}> = ({ icon, label, value, delay }) => (
   <motion.div
     initial={{ opacity: 0, scale: 0.8 }}
     animate={{ opacity: 1, scale: 1 }}
     transition={{ delay, type: "spring", stiffness: 200 }}
-    className={`p-3 bg-slate-800 rounded-xl border border-slate-700/30 `}
+    className="p-3 rounded-lg border border-slate-700/60 bg-[#14243a]"
   >
     <div className="flex items-center gap-2 mb-1">
       <div className="text-slate-300">{icon}</div>
