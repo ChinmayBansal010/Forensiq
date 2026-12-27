@@ -2,7 +2,7 @@ import React, { useMemo, useEffect, useState } from "react";
 import { Canvas, useLoader, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
-import { DropInViewer } from "@mkkellogg/gaussian-splats-3d";
+import { DropInViewer, SceneFormat } from "@mkkellogg/gaussian-splats-3d";
 import * as THREE from "three";
 import { SceneData, Trajectory } from "../types";
 import { CameraFrustums } from "./CameraFrustums";
@@ -79,6 +79,7 @@ const GaussianSplatLayer = ({ url }: { url: string }) => {
 
     viewer
       .addSplatScene(resolveAssetUrl(url), {
+        format: SceneFormat.KSplat,
         showLoadingUI: false,
         progressiveLoad: false,
         splatAlphaRemovalThreshold: 1,
