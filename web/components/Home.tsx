@@ -1,15 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import {
-  Layers,
-  Video,
-  Globe,
-  Scan,
-  Mail,
-  Send,
-  Cpu,
-  Lock,
-} from "lucide-react";
+import { Send } from "lucide-react";
 
 interface HomeProps {
   onGetStarted: () => void;
@@ -59,27 +50,16 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
         {/* Hero Section */}
         <div className="max-w-7xl mx-auto px-6 py-20 text-center">
           <div className="inline-flex items-center gap-3 mb-7 text-xs font-semibold uppercase tracking-[0.22em] text-slate-400">
-            <span className="h-px w-8 bg-blue-500" />
-            Video-based 3D reconstruction
-            <span className="h-px w-8 bg-blue-500" />
+            VIDEO-BASED 3D RECONSTRUCTION
           </div>
 
           <h1 className="text-6xl md:text-8xl font-black text-white mb-6 tracking-tighter relative">
             <span
-              className="block relative"
-              style={{
-                fontFamily: '"Orbitron", "Rajdhani", "Space Mono", monospace',
-                textShadow: "0 2px 18px rgba(37, 99, 235, 0.16)",
-                letterSpacing: "-0.03em",
-              }}
-            >
-              FORENSIQ <span className="text-blue-400">3D</span>
+              className="block tracking-tight">
+              Forensiq <span className="text-slate-400">3D</span>
             </span>
-            <span
-              className="block text-blue-400 mt-2"
-              style={{ fontFamily: '"Orbitron", "Rajdhani", "Space Mono", monospace' }}
-            >
-              RECONSTRUCTION
+            <span className="block text-slate-400 mt-2 text-4xl md:text-6xl font-semibold tracking-tight">
+              Video reconstruction workspace
             </span>
           </h1>
 
@@ -92,15 +72,13 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
           <div className="flex flex-col items-center gap-6">
             <button
               onClick={onGetStarted}
-              className="group relative px-10 py-5 rounded-2xl font-bold text-lg overflow-hidden transition-all duration-300 hover:scale-105"
+              className="group relative px-8 py-4 rounded-md font-semibold text-base transition-colors duration-200 hover:bg-blue-700"
               style={{
                 background: "#2563eb",
-                boxShadow: "0 6px 18px rgba(37, 99, 235, 0.18)",
               }}
             >
               
               <div className="relative z-10 flex items-center gap-3 text-white">
-                <Layers size={22} />
                 OPEN WORKSPACE
               </div>
             </button>
@@ -130,42 +108,26 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
 
         {/* Features Section */}
         <div id="features" className="max-w-7xl mx-auto px-6 py-20">
-          <div className="text-center mb-16">
-            <h2
-              className="text-4xl font-black text-white mb-4"
-              style={{ fontFamily: '"Orbitron", monospace' }}
-            >
-              CORE <span className="text-blue-400">CAPABILITIES</span>
-            </h2>
-            <div className="h-1 w-12 bg-blue-500 mx-auto rounded-full" />
+          <div className="mb-12 max-w-2xl">
+            <p className="text-sm text-slate-500 mb-3">WHAT THE SOFTWARE DOES</p>
+            <h2 className="text-3xl md:text-4xl font-semibold text-white tracking-tight">A practical reconstruction pipeline</h2>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-6">
+          <div className="grid md:grid-cols-3 gap-10">
             <FeatureCard
-              icon={Video}
-              color="blue"
-              title="VIDEO FRAME EXTRACTION"
-              description="Extracts frames from uploaded video at the configured sampling rate and prepares them for reconstruction."
-              badge="5 FPS default"
-              badgeIcon={Video}
+              title="Video frame extraction"
+              detail="01 / INPUT"
+              description="Samples frames from uploaded footage to prepare images for camera registration and reconstruction."
             />
-
             <FeatureCard
-              icon={Scan}
-              color="violet"
-              title="COLMAP RECONSTRUCTION"
-              description="Uses feature extraction, image matching, and Structure from Motion to estimate camera poses and sparse scene geometry."
-              badge="Structure from Motion"
-              badgeIcon={Layers}
+              title="Camera registration"
+              detail="02 / GEOMETRY"
+              description="COLMAP detects and matches image features, then estimates camera poses and sparse scene geometry."
             />
-
             <FeatureCard
-              icon={Globe}
-              color="pink"
-              title="3D SCENE OUTPUTS"
-              description="Builds a Gaussian Splatting scene for viewing, with an additional Depth Anything V2-based depth-map workflow."
-              badge="Gaussian + Depth 3D"
-              badgeIcon={Cpu}
+              title="Scene reconstruction"
+              detail="03 / OUTPUT"
+              description="Creates a Gaussian Splatting scene for interactive viewing, alongside a separate depth-based point-cloud workflow."
             />
           </div>
         </div>
@@ -219,7 +181,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
             >
               CONTACT <span className="text-blue-400">THE PROJECT</span>
             </h2>
-            <div className="h-1 w-12 bg-blue-500 mx-auto rounded-full" />
+            <div className="h-px w-16 bg-slate-600" />
             <p className="text-slate-400 mt-4">
               Questions or feedback about Forensiq? Send an email.
             </p>
@@ -228,12 +190,8 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
           <div className="grid md:grid-cols-[1.15fr_0.85fr] gap-8 lg:gap-14 items-start">
             {/* Contact Form */}
             <div
-              className="p-8 rounded-2xl relative overflow-hidden"
-              style={{
-                background: "rgba(15, 23, 42, 0.82)",
-                border: "1px solid rgba(59, 130, 246, 0.2)",
-                backdropFilter: "blur(10px)",
-              }}
+              className="p-7 border border-slate-800 rounded-md relative overflow-hidden"
+              style={{ background: "#101722" }}
             >
               <h3
                 className="text-2xl font-bold text-white mb-6"
@@ -244,7 +202,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
 
               <form onSubmit={handleContactSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs uppercase text-blue-400 mb-2 font-bold tracking-wider">
+                  <label className="block text-xs uppercase text-slate-400 mb-2 font-semibold tracking-wider">
                     Full Name
                   </label>
                   <input
@@ -377,8 +335,8 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
         <div
           className="border-t mt-20 py-10 text-center text-slate-600 text-sm relative"
           style={{
-            borderColor: "rgba(59, 130, 246, 0.1)",
-            background: "rgba(10, 14, 26, 0.55)",
+            borderColor: "#263241",
+            background: "#0a0e1a",
           }}
         >
           <div className="max-w-7xl mx-auto px-6">
@@ -420,114 +378,18 @@ export default Home;
 /* ---------- Helper Components ---------- */
 
 interface FeatureCardProps {
-  icon: React.FC<any>;
-  color: "blue" | "violet" | "pink";
   title: string;
   description: string;
-  badge: string;
-  badgeIcon: React.FC<any>;
+  detail: string;
 }
 
-const FeatureCard: React.FC<FeatureCardProps> = ({
-  icon: Icon,
-  color,
-  title,
-  description,
-  badge,
-  badgeIcon: BadgeIcon,
-}) => {
-  const colorMap = {
-    blue: {
-      from: "rgba(59, 130, 246, 0.2)",
-      to: "rgba(37, 99, 235, 0.3)",
-      text: "text-blue-400",
-      border: "rgba(59, 130, 246, 0.2)",
-    },
-    violet: {
-      from: "rgba(139, 92, 246, 0.2)",
-      to: "rgba(124, 58, 237, 0.3)",
-      text: "text-violet-400",
-      border: "rgba(139, 92, 246, 0.2)",
-    },
-    pink: {
-      from: "rgba(236, 72, 153, 0.2)",
-      to: "rgba(219, 39, 119, 0.3)",
-      text: "text-pink-400",
-      border: "rgba(236, 72, 153, 0.2)",
-    },
-  }[color];
-
-  return (
-    <div
-      className="group relative p-8 rounded-2xl transition-all duration-500 hover:scale-105 cursor-pointer overflow-hidden"
-      style={{
-        background: "rgba(15, 23, 42, 0.72)",
-        border: `1px solid ${colorMap.border}`,
-        boxShadow: "0 8px 32px rgba(0, 0, 0, 0.4)",
-      }}
-    >
-      <div className="relative z-10">
-        <div
-          className="w-16 h-16 rounded-xl flex items-center justify-center mb-6 relative overflow-hidden group-hover:scale-110 transition-transform duration-300"
-          style={{
-            background: `linear-gradient(135deg, ${colorMap.from} 0%, ${colorMap.to} 100%)`,
-            boxShadow: `0 0 30px ${colorMap.from}`,
-          }}
-        >
-          <Icon size={28} className={`${colorMap.text} relative z-10`} />
-        </div>
-
-        <h3
-          className="text-xl font-bold text-white mb-3"
-          style={{ fontFamily: '"Rajdhani", sans-serif' }}
-        >
-          {title}
-        </h3>
-        <p className="text-slate-400 text-sm leading-relaxed mb-4">
-          {description}
-        </p>
-
-        <div className={`flex items-center gap-2 text-xs ${colorMap.text}`}>
-          <BadgeIcon size={14} />
-          <span className="font-mono">{badge}</span>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-interface HighlightItemProps {
-  icon: React.FC<any>;
-  text: string;
-  color: "blue" | "violet" | "pink";
-}
-
-const HighlightItem: React.FC<HighlightItemProps> = ({
-  icon: Icon,
-  text,
-  color,
-}) => {
-  const colorMap = {
-    blue: "text-blue-400",
-    violet: "text-violet-400",
-    pink: "text-pink-400",
-  }[color];
-
-  return (
-    <div className="flex items-center gap-3 group">
-      <div
-        className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform"
-        style={{
-          background:
-            "linear-gradient(135deg, rgba(59, 130, 246, 0.15) 0%, rgba(139, 92, 246, 0.15) 100%)",
-        }}
-      >
-        <Icon className={colorMap} size={20} />
-      </div>
-      <p className="text-slate-300 text-sm leading-snug">{text}</p>
-    </div>
-  );
-};
+const FeatureCard: React.FC<FeatureCardProps> = ({ title, description, detail }) => (
+  <article className="border-t border-slate-700 pt-6">
+    <p className="font-mono text-xs text-slate-500 mb-4">{detail}</p>
+    <h3 className="text-xl font-semibold text-white mb-3">{title}</h3>
+    <p className="text-slate-400 text-sm leading-7">{description}</p>
+  </article>
+);
 
 interface ContactInfoCardProps {
   icon: React.FC<any>;
