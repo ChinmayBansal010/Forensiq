@@ -1,44 +1,98 @@
-from fastapi import FastAPI
+import os
+import uuid
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from app.api import upload, status, results, depth
+from fastapi.responses import JSONResponse
+
+from app.api import depth, jobs, results, upload
 from app.core.logger import get_logger
-from fastapi.staticfiles import StaticFiles
-from app.core.config import DATA_ROOT
+
 
 logger = get_logger()
 
-app = FastAPI(
-    title="Crime Scene 3D AI Backend",
-    description="Video-to-3D reconstruction and analysis backend",
-    version="0.1.0",
-)
+default_origins = [
+    "https://forensiq-steel.vercel.app",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
+configured_origins = [
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "").split(",")
+    if origin.strip()
+]
+allowed_origins = list(dict.fromkeys(default_origins + configured_origins))
 
-app.mount(
-    "/jobs",
-    StaticFiles(directory=DATA_ROOT / "jobs"),
-    name="jobs"
+app = FastAPI(
+    title="ForensiQ API",
+    description="Authenticated video-to-3D reconstruction API",
+    version="0.2.0",
+    debug=False,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://192.168.1.36:3000",
+    allow_origins=allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=[
+        "Accept",
+        "Authorization",
+        "Content-Type",
+        "X-Firebase-AppCheck",
     ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
 )
 
 
-# routes
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    request_id = uuid.uuid4().hex
+    request.state.request_id = request_id
+
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Cache-Control"] = response.headers.get(
+        "Cache-Control",
+        "no-store",
+    )
+    return response
+
+
+@app.exception_handler(Exception)
+async def handle_unexpected_error(request: Request, error: Exception):
+    request_id = getattr(request.state, "request_id", "unavailable")
+    logger.exception(
+        "Unhandled API error [{}] on {} {}",
+        request_id,
+        request.method,
+        request.url.path,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": "An unexpected server error occurred.",
+            "request_id": request_id,
+        },
+        headers={
+            "X-Request-ID": request_id,
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+        },
+    )
+
+
 app.include_router(upload.router, prefix="/upload", tags=["Upload"])
-app.include_router(status.router, prefix="/status", tags=["Status"])
 app.include_router(results.router, prefix="/results", tags=["Results"])
 app.include_router(depth.router, prefix="/depth", tags=["Depth 3D"])
+app.include_router(jobs.router, prefix="/jobs", tags=["Jobs"])
+
 
 @app.get("/")
 def health_check():
-    logger.info("Health check called")
     return {"status": "ok"}
