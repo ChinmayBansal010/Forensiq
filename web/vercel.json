@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/", "destination": "/index.html" },
+    { "source": "/auth", "destination": "/index.html" },
+    { "source": "/dashboard", "destination": "/index.html" },
+    { "source": "/processing/:jobId", "destination": "/index.html" },
+    { "source": "/viewer/:jobId", "destination": "/index.html" },
+    { "source": "/depth/:jobId", "destination": "/index.html" },
+    { "source": "/access-denied", "destination": "/index.html" },
+    { "source": "/privacy", "destination": "/index.html" },
+    { "source": "/terms", "destination": "/index.html" }
+  ]
+}
