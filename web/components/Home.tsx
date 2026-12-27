@@ -36,7 +36,6 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
     organization: "",
     message: "",
   });
-  const [formSubmitted, setFormSubmitted] = useState(false);
 
   // Animated grid background
   useEffect(() => {
@@ -96,13 +95,11 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
 
   const handleContactSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // Here you would typically send the form data to your backend
-    console.log("Contact form submitted:", contactForm);
-    setFormSubmitted(true);
-    setTimeout(() => {
-      setFormSubmitted(false);
-      setContactForm({ name: "", email: "", organization: "", message: "" });
-    }, 3000);
+    const subject = encodeURIComponent(`Forensiq inquiry from ${contactForm.name}`);
+    const body = encodeURIComponent(
+      `Name: ${contactForm.name}\nEmail: ${contactForm.email}\nOrganization: ${contactForm.organization}\n\nMessage:\n${contactForm.message}`,
+    );
+    window.location.href = `mailto:chinmay8521@gmail.com?subject=${subject}&body=${body}`;
   };
 
   return (
@@ -182,13 +179,9 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
           </h1>
 
           <p className="text-lg md:text-xl text-slate-300 max-w-3xl mx-auto mb-12 leading-relaxed font-light">
-            <span className="text-blue-400 font-semibold">Neural-powered</span>{" "}
-            spatial analysis for law enforcement. Transform crime scene footage
-            into{" "}
-            <span className="text-violet-400 font-semibold">
-              forensiq-grade
-            </span>{" "}
-            digital reconstructions with millimeter precision.
+            Turn video footage into a navigable 3D scene. Forensiq combines frame extraction,
+            COLMAP-based photogrammetry, Gaussian Splatting, and monocular depth
+            estimation in one reconstruction workflow.
           </p>
 
           <div className="flex flex-col items-center gap-6">
@@ -203,54 +196,27 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
             >
               <div className="absolute inset-0 bg-gradient-to-r from-blue-400 to-violet-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
               <div className="relative z-10 flex items-center gap-3 text-white">
-                <ShieldAlert size={22} />
-                AUTHORIZED ACCESS
-                <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
+                <Layers size={22} />
+                OPEN WORKSPACE
               </div>
             </button>
 
             <p className="text-slate-500 text-sm max-w-md flex items-center gap-2">
-              <Scan size={14} className="text-blue-400" />
               <span className="font-mono">
-                Biometric verification required • LEVEL 5 clearance
+                Upload a video to start a reconstruction
               </span>
             </p>
           </div>
 
-          {/* Stats Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-y-8 md:gap-x-5 max-w-4xl mx-auto mt-20 items-center">
-            <div className="text-center md:col-span-5 md:text-left md:pl-5">
-              <div
-                className="text-5xl md:text-6xl font-black text-blue-400 mb-2"
-                style={{ fontFamily: '"Orbitron", monospace' }}
-              >
-                99.7<span className="text-2xl">%</span>
-              </div>
-              <div className="text-xs text-slate-500 uppercase tracking-wider">
-                Accuracy Rate
-              </div>
-            </div>
-            <div className="text-center md:col-span-3 md:border-l md:border-slate-800 md:py-5">
-              <div
-                className="text-4xl font-black text-blue-300 mb-2"
-                style={{ fontFamily: '"Orbitron", monospace' }}
-              >
-                &lt;2<span className="text-2xl">mm</span>
-              </div>
-              <div className="text-xs text-slate-500 uppercase tracking-wider">
-                Precision
-              </div>
-            </div>
-            <div className="text-center md:col-span-4 md:text-right md:pr-5">
-              <div
-                className="text-4xl font-black text-blue-300 mb-2"
-                style={{ fontFamily: '"Orbitron", monospace' }}
-              >
-                24/7
-              </div>
-              <div className="text-xs text-slate-500 uppercase tracking-wider">
-                Processing
-              </div>
+          <div className="mt-20 border-y border-slate-800/80 py-7">
+            <p className="text-xs uppercase tracking-[0.2em] text-slate-500 mb-5">
+              Reconstruction workflow
+            </p>
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-4 text-sm text-slate-300">
+              <span><strong className="text-blue-400">01</strong> Video frames · 5 FPS sampling</span>
+              <span><strong className="text-blue-400">02</strong> COLMAP · Structure from Motion</span>
+              <span><strong className="text-blue-400">03</strong> Gaussian Splatting</span>
+              <span><strong className="text-blue-400">04</strong> Depth estimation</span>
             </div>
           </div>
         </div>
@@ -271,28 +237,28 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
             <FeatureCard
               icon={Video}
               color="blue"
-              title="EVIDENTIAL CAPTURE"
-              description="Multi-source ingestion with cryptographic chain-of-custody. Supports bodycam, dashcam, CCTV with real-time metadata validation."
-              badge="AES-256 Encrypted"
-              badgeIcon={Database}
+              title="VIDEO FRAME EXTRACTION"
+              description="Extracts frames from uploaded video at the configured sampling rate and prepares them for reconstruction."
+              badge="5 FPS default"
+              badgeIcon={Video}
             />
 
             <FeatureCard
-              icon={Brain}
+              icon={Scan}
               color="violet"
-              title="AI RECONSTRUCTION"
-              description="Neural photogrammetry engine with trajectory synthesis. Sub-centimeter accuracy for velocity, distance, and spatial positioning."
-              badge="GPU Accelerated"
-              badgeIcon={Zap}
+              title="COLMAP RECONSTRUCTION"
+              description="Uses feature extraction, image matching, and Structure from Motion to estimate camera poses and sparse scene geometry."
+              badge="Structure from Motion"
+              badgeIcon={Layers}
             />
 
             <FeatureCard
               icon={Globe}
               color="pink"
-              title="COURTROOM READY"
-              description="Interactive 3D visualization with annotation tools. Export to secure formats for legal proceedings and expert testimony."
-              badge="Verified Exports"
-              badgeIcon={ShieldAlert}
+              title="3D SCENE OUTPUTS"
+              description="Builds a Gaussian Splatting scene for viewing, with an additional Depth Anything V2-based depth-map workflow."
+              badge="Gaussian + Depth 3D"
+              badgeIcon={Cpu}
             />
           </div>
         </div>
@@ -367,9 +333,9 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                     <span className="text-blue-400 font-bold">
                       Forensiq Suite
                     </span>{" "}
-                    represents the cutting edge of forensic technology,
-                    meticulously developed in collaboration with leading law
-                    enforcement agencies worldwide.
+is a video-to-3D reconstruction project. It brings frame extraction,
+                    photogrammetry, Gaussian Splatting, and depth estimation
+                    together in a single web interface.
                   </p>
                 </div>
 
@@ -391,40 +357,12 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                       {" "}
                       photogrammetry
                     </span>{" "}
-                    to transform raw footage into actionable 3D intelligence.
-                    Every reconstruction is verified, traceable, and
-                    court-admissible.
+                    to estimate camera motion and scene structure from video.
+                    The resulting scene can be inspected in the browser using
+                    the available reconstruction views.
                   </p>
 
-                  <div
-                    className="flex items-start gap-4 p-6 rounded-2xl"
-                    style={{
-                      background:
-                        "linear-gradient(135deg, rgba(59, 130, 246, 0.08) 0%, rgba(139, 92, 246, 0.08) 100%)",
-                      border: "1px solid rgba(59, 130, 246, 0.2)",
-                    }}
-                  >
-                    <div
-                      className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
-                      style={{
-                        background:
-                          "linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(139, 92, 246, 0.2) 100%)",
-                      }}
-                    >
-                      <CheckCircle2 className="text-blue-400" size={24} />
-                    </div>
-                    <div>
-                      <h4 className="text-white font-bold text-lg mb-2">
-                        Trusted by 500+ Agencies
-                      </h4>
-                      <p className="text-slate-400 leading-relaxed">
-                        From metropolitan police departments to international
-                        investigative bodies, we're committed to delivering
-                        justice through cutting-edge technology and unwavering
-                        accuracy.
-                      </p>
-                    </div>
-                  </div>
+
                 </div>
 
                 {/* Mission statement */}
@@ -448,10 +386,10 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                       </h4>
                     </div>
                     <p className="text-lg text-slate-300 leading-relaxed ml-7">
-                      To revolutionize forensic investigation by providing law
-                      enforcement with unparalleled clarity, precision, and
-                      reliability in 3D crime scene reconstruction—enabling
-                      faster case resolution and stronger judicial outcomes.
+                      To make video-based 3D reconstruction more accessible
+                      through a practical workflow for extracting frames,
+                      estimating scene geometry, and exploring reconstructed
+                      results.
                     </p>
                   </div>
                 </div>
@@ -472,11 +410,11 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
               className="text-4xl font-black text-white mb-4"
               style={{ fontFamily: '"Orbitron", monospace' }}
             >
-              SECURE <span className="text-blue-400">CONTACT</span>
+              CONTACT <span className="text-blue-400">THE PROJECT</span>
             </h2>
             <div className="h-1 w-20 bg-gradient-to-r from-blue-500 to-violet-500 mx-auto rounded-full" />
             <p className="text-slate-400 mt-4">
-              Reach out to our specialized team for inquiries
+              Questions or feedback about Forensiq? Send an email.
             </p>
           </div>
 
@@ -495,7 +433,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                 className="text-2xl font-bold text-white mb-6"
                 style={{ fontFamily: '"Rajdhani", sans-serif' }}
               >
-                Send Encrypted Message
+                Send a Message
               </h3>
 
               <form onSubmit={handleContactSubmit} className="space-y-4">
@@ -527,7 +465,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                       setContactForm({ ...contactForm, email: e.target.value })
                     }
                     className="w-full px-4 py-3 rounded-lg bg-slate-900/50 border border-slate-700 text-white placeholder-slate-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all outline-none"
-                    placeholder="your.email@agency.gov"
+                    placeholder="you@example.com"
                   />
                 </div>
 
@@ -571,8 +509,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
 
                 <button
                   type="submit"
-                  disabled={formSubmitted}
-                  className="w-full py-4 rounded-lg font-bold text-white relative overflow-hidden group transition-all disabled:opacity-50"
+                  className="w-full py-4 rounded-lg font-bold text-white relative overflow-hidden group transition-all"
                   style={{
                     background:
                       "linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)",
@@ -581,17 +518,10 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                 >
                   <div className="absolute inset-0 bg-gradient-to-r from-violet-500 to-pink-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                   <div className="relative z-10 flex items-center justify-center gap-2">
-                    {formSubmitted ? (
-                      <>
-                        <CheckCircle size={20} />
-                        MESSAGE SENT
-                      </>
-                    ) : (
-                      <>
-                        <Send size={20} />
-                        TRANSMIT SECURELY
-                      </>
-                    )}
+                    <>
+                      <Send size={20} />
+                      OPEN EMAIL DRAFT
+                    </>
                   </div>
                 </button>
               </form>
@@ -603,7 +533,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                 icon={Mail}
                 title="Email Support"
                 info="chinmay8521@gmail.com"
-                subtitle="Response within 24 hours"
+                subtitle="Email contact"
               />
 
               <div
@@ -625,11 +555,12 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                   </div>
                   <div>
                     <h4 className="text-white font-bold mb-1">
-                      Secure Communications
+                      About this project
                     </h4>
                     <p className="text-slate-400 text-sm leading-relaxed">
-                      All communications are encrypted with end-to-end AES-256
-                      encryption. For classified inquiries, request our PGP key.
+                      Forensiq is a reconstruction and visualization project.
+                      The contact form opens your email application with the
+                      details you entered; it does not submit data to a server.
                     </p>
                   </div>
                 </div>
@@ -649,11 +580,10 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
         >
           <div className="max-w-7xl mx-auto px-6">
             <p className="font-mono text-xs mb-2">
-              &copy; 2026 Forensiq Suite • CONFIDENTIAL
+              &copy; 2026 Forensiq Suite
             </p>
             <p className="text-xs text-slate-700">
-              For Official Law Enforcement Use Only • Unauthorized Access
-              Prohibited
+              Video-based 3D reconstruction and scene visualization
             </p>
           </div>
         </div>
