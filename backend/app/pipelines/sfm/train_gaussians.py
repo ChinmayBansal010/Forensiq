@@ -247,7 +247,7 @@ def train_gaussian_splats(
     for image in sorted(images.values(), key=lambda item: item.name):
         image_path = image_dir / image.name
         if not image_path.is_file():
-            logger.warning("Skipping missing COLMAP image: %s", image_path)
+            logger.warning("Skipping missing COLMAP image: {}", image_path)
             continue
 
         camera = cameras[image.camera_id]
@@ -327,7 +327,7 @@ def train_gaussian_splats(
     strategy_state = strategy.initialize_state(scene_scale=scene_extent)
 
     logger.info(
-        "Starting gsplat training: %d images, %d initial Gaussians, %d steps, image max %d",
+        "Starting gsplat training: {} images, {} initial Gaussians, {} steps, image max {}",
         len(training_views),
         len(means),
         max_steps,
@@ -389,7 +389,7 @@ def train_gaussian_splats(
         last_loss = float(loss.detach().item())
         if (step + 1) % 100 == 0 or step == 0:
             logger.info(
-                "gsplat step %d/%d | loss %.6f | Gaussians %d",
+                "gsplat step {}/{} | loss {:.6f} | Gaussians {}",
                 step + 1,
                 max_steps,
                 last_loss,
