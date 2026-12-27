@@ -250,42 +250,7 @@ const Dashboard: React.FC = () => {
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_80%_50%_at_50%_0%,#000_70%,transparent_110%)] opacity-30" />
       </div>
 
-      {/* 3D Animated Orbs */}
-      <div className="fixed top-20 right-20 w-64 h-64 pointer-events-none opacity-40">
-        <Canvas camera={{ position: [0, 0, 5], fov: 45 }}>
-          <ambientLight intensity={0.5} />
-          <directionalLight position={[10, 10, 5]} intensity={1} />
-          <AnimatedOrb color="#3b82f6" />
-          <OrbitControls
-            enableZoom={false}
-            enablePan={false}
-            autoRotate
-            autoRotateSpeed={0.5}
-          />
-        </Canvas>
-      </div>
-
-      {/* Animated Gradient Orbs */}
-      <motion.div
-        className="fixed top-40 left-20 w-96 h-96 bg-blue-500/20 rounded-full blur-3xl"
-        animate={{
-          x: [0, 100, 0],
-          y: [0, -80, 0],
-          scale: [1, 1.3, 1],
-        }}
-        transition={{ duration: 25, repeat: Infinity, ease: "easeInOut" }}
-      />
-      <motion.div
-        className="fixed bottom-40 right-20 w-96 h-96 bg-violet-500/20 rounded-full blur-3xl"
-        animate={{
-          x: [0, -100, 0],
-          y: [0, 80, 0],
-          scale: [1, 1.4, 1],
-        }}
-        transition={{ duration: 30, repeat: Infinity, ease: "easeInOut" }}
-      />
-
-      {/* Scanline Effect */}
+      {/* Main workspace */}
       <div className="fixed inset-0 pointer-events-none opacity-5">
         <motion.div
           className="absolute inset-0 bg-gradient-to-b from-transparent via-cyan-500 to-transparent h-px"
@@ -320,14 +285,14 @@ const Dashboard: React.FC = () => {
                   className="text-white"
                   style={{ fontFamily: '"Orbitron", monospace' }}
                 >
-                  MISSION
+                  PROJECT
                 </span>
                 <br />
                 <span
                   className="text-cyan-400"
                   style={{ fontFamily: '"Orbitron", monospace' }}
                 >
-                  CONTROL
+                  DASHBOARD
                 </span>
               </h1>
 
@@ -370,47 +335,12 @@ const Dashboard: React.FC = () => {
           </div>
         </motion.div>
 
-        {/* Stats Grid - Enhanced with 3D cards */}
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-16"
-        >
-          <StatCard3D
-            icon={Database}
-            label="TOTAL OPERATIONS"
-            value={jobs.length}
-            color="blue"
-            delay={0}
-            subtitle="All reconstructions"
-          />
-          <StatCard3D
-            icon={CheckCircle2}
-            label="COMPLETED"
-            value={completedJobs}
-            color="green"
-            delay={0.1}
-            subtitle={`${successRate}% success rate`}
-          />
-          <StatCard3D
-            icon={Zap}
-            label="PROCESSING"
-            value={processingJobs}
-            color="violet"
-            animated={processingJobs > 0}
-            delay={0.2}
-            subtitle="Active pipelines"
-          />
-          <StatCard3D
-            icon={Shield}
-            label="FAILED"
-            value={failedJobs}
-            color="red"
-            delay={0.3}
-            subtitle="Requires attention"
-          />
-        </motion.div>
+        <section className="mb-10 grid grid-cols-2 gap-4 border-y border-slate-800 py-5 md:grid-cols-4">
+          <div><p className="text-xs uppercase tracking-wide text-slate-500">Total jobs</p><p className="mt-2 text-2xl font-semibold text-white">{jobs.length}</p></div>
+          <div><p className="text-xs uppercase tracking-wide text-slate-500">Completed</p><p className="mt-2 text-2xl font-semibold text-white">{completedJobs}</p></div>
+          <div><p className="text-xs uppercase tracking-wide text-slate-500">Processing</p><p className="mt-2 text-2xl font-semibold text-white">{processingJobs}</p></div>
+          <div><p className="text-xs uppercase tracking-wide text-slate-500">Failed</p><p className="mt-2 text-2xl font-semibold text-white">{failedJobs}</p></div>
+        </section>
 
         {/* Main Content */}
         <div className="grid lg:grid-cols-5 gap-8">
