@@ -228,6 +228,7 @@ interface SceneViewerProps {
   trajectories: Trajectory[];
   currentFrame: number;
   selectedTrajectoryId: string | null;
+  onDepthClick: () => void;
 }
 
 type SceneViewMode = "gaussian" | "colmap";
@@ -236,6 +237,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
   sceneData,
   trajectories,
   currentFrame,
+  onDepthClick,
 }) => {
   const gaussianUrl = sceneData.assets?.gaussian_splats;
   const densePointCloudUrl = sceneData.assets?.dense_pointcloud;
@@ -287,6 +289,13 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
             }`}
           >
             COLMAP
+          </button>
+          <button
+            type="button"
+            onClick={onDepthClick}
+            className="rounded-lg px-3 py-2 text-xs font-semibold text-cyan-300 transition-colors hover:bg-slate-800"
+          >
+            Depth 3D
           </button>
         </div>
       )}
