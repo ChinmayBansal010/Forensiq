@@ -1,27 +1,13 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import {
   Layers,
-  Zap,
   Video,
   Globe,
-  ShieldAlert,
-  Lock,
   Scan,
-  Database,
-  Brain,
-  Award,
-  Users,
-  Headphones,
   Mail,
   Send,
-  CheckCircle,
   Cpu,
-  Clock,
-  Shield,
-  FileCheck,
-  Target,
-  Sparkles,
-  CheckCircle2,
+  Lock,
 } from "lucide-react";
 
 interface HomeProps {
@@ -29,70 +15,6 @@ interface HomeProps {
 }
 
 const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [contactForm, setContactForm] = useState({
-    name: "",
-    email: "",
-    organization: "",
-    message: "",
-  });
-
-  // Animated grid background
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const resize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    };
-    resize();
-    window.addEventListener("resize", resize);
-
-    let animationFrame: number;
-    let offset = 0;
-
-    const draw = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      const gridSize = 40;
-      offset += 0.5;
-
-      ctx.strokeStyle = "rgba(59, 130, 246, 0.15)";
-      ctx.lineWidth = 1;
-
-      for (let i = 0; i < canvas.height; i += gridSize) {
-        const y = i + (offset % gridSize);
-        const opacity = Math.max(0.05, 0.15 * (1 - y / canvas.height));
-        ctx.strokeStyle = `rgba(59, 130, 246, ${opacity})`;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(canvas.width, y);
-        ctx.stroke();
-      }
-
-      for (let i = 0; i < canvas.width; i += gridSize) {
-        ctx.strokeStyle = "rgba(59, 130, 246, 0.1)";
-        ctx.beginPath();
-        ctx.moveTo(i, 0);
-        ctx.lineTo(i, canvas.height);
-        ctx.stroke();
-      }
-
-      animationFrame = requestAnimationFrame(draw);
-    };
-
-    draw();
-
-    return () => {
-      window.removeEventListener("resize", resize);
-      cancelAnimationFrame(animationFrame);
-    };
-  }, []);
-
   const handleContactSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const subject = encodeURIComponent(`Forensiq inquiry from ${contactForm.name}`);
@@ -104,50 +26,24 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
 
   return (
     <div className="min-h-screen bg-[#0a0e1a] relative overflow-hidden">
-      {/* Animated Grid Background */}
-      <canvas
-        ref={canvasRef}
-        className="absolute inset-0 opacity-15"
-        style={{
-          background: "#0a0e1a",
-        }}
-      />
-
-      {/* Scanline Effect */}
       <div
-        className="absolute inset-0 pointer-events-none opacity-[0.03]"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
         style={{
-          background:
-            "repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(59, 130, 246, 0.3) 2px, rgba(59, 130, 246, 0.3) 4px)",
-          animation: "scanline 8s linear infinite",
+          backgroundImage: "linear-gradient(rgba(148,163,184,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.035) 1px, transparent 1px)",
+          backgroundSize: "64px 64px",
+          maskImage: "linear-gradient(to bottom, black, transparent 75%)",
         }}
-      />
-
-      {/* Gradient Orbs */}
-      <div className="absolute top-20 right-20 w-80 h-80 bg-blue-500/5 rounded-full blur-[100px]" />
-      <div
-        className="absolute bottom-20 left-20 w-80 h-80 bg-slate-500/5 rounded-full blur-[100px]"
-        style={{ animationDelay: "1s" }}
       />
 
       {/* Content */}
       <div className="relative z-10 pt-20">
         {/* Hero Section */}
         <div className="max-w-7xl mx-auto px-6 py-20 text-center">
-          <div
-            className="inline-flex items-center gap-2 mb-6 px-5 py-2.5 rounded-full relative overflow-hidden group"
-            style={{
-              background:
-                "linear-gradient(135deg, rgba(239, 68, 68, 0.1) 0%, rgba(220, 38, 38, 0.1) 100%)",
-              border: "1px solid rgba(239, 68, 68, 0.3)",
-              boxShadow:
-                "0 0 20px rgba(239, 68, 68, 0.2), inset 0 0 20px rgba(239, 68, 68, 0.05)",
-            }}
-          >
-            <Lock size={14} className="relative z-10" />
-            <span className="text-red-400 text-xs font-bold uppercase tracking-widest relative z-10">
-              Classified Access
-            </span>
+          <div className="inline-flex items-center gap-3 mb-7 text-xs font-semibold uppercase tracking-[0.22em] text-slate-400">
+            <span className="h-px w-8 bg-blue-500" />
+            Video-based 3D reconstruction
+            <span className="h-px w-8 bg-blue-500" />
           </div>
 
           <h1 className="text-6xl md:text-8xl font-black text-white mb-6 tracking-tighter relative">
@@ -179,9 +75,9 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
           </h1>
 
           <p className="text-lg md:text-xl text-slate-300 max-w-3xl mx-auto mb-12 leading-relaxed font-light">
-            Turn video footage into a navigable 3D scene. Forensiq combines frame extraction,
-            COLMAP-based photogrammetry, Gaussian Splatting, and monocular depth
-            estimation in one reconstruction workflow.
+            A video-to-3D workflow for exploring recorded spaces. Extract frames,
+            estimate camera motion and scene geometry with COLMAP, then inspect
+            the result through Gaussian Splatting and depth-based views.
           </p>
 
           <div className="flex flex-col items-center gap-6">
@@ -201,22 +97,25 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
               </div>
             </button>
 
-            <p className="text-slate-500 text-sm max-w-md flex items-center gap-2">
-              <span className="font-mono">
-                Upload a video to start a reconstruction
-              </span>
+            <p className="text-slate-500 text-sm">
+              Start with a video. Review the reconstructed scene in your browser.
             </p>
           </div>
 
-          <div className="mt-20 border-y border-slate-800/80 py-7">
-            <p className="text-xs uppercase tracking-[0.2em] text-slate-500 mb-5">
-              Reconstruction workflow
-            </p>
-            <div className="flex flex-wrap items-center gap-x-8 gap-y-4 text-sm text-slate-300">
-              <span><strong className="text-blue-400">01</strong> Video frames · 5 FPS sampling</span>
-              <span><strong className="text-blue-400">02</strong> COLMAP · Structure from Motion</span>
-              <span><strong className="text-blue-400">03</strong> Gaussian Splatting</span>
-              <span><strong className="text-blue-400">04</strong> Depth estimation</span>
+          <div className="mt-20 border-y border-slate-800/80 py-8 text-left">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-7">
+              {[
+                ["01", "Extract", "Sample video frames for processing."],
+                ["02", "Register", "Estimate camera poses with COLMAP."],
+                ["03", "Reconstruct", "Generate a Gaussian Splatting scene."],
+                ["04", "Inspect", "Explore the scene and depth output."],
+              ].map(([number, title, description]) => (
+                <div key={number}>
+                  <span className="font-mono text-xs text-blue-400">{number}</span>
+                  <h3 className="mt-2 text-lg font-semibold text-white">{title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-slate-500">{description}</p>
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -263,145 +162,45 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
           </div>
         </div>
 
-        {/* Redesigned About Section - NO CARDS */}
-        <div id="about" className="max-w-7xl mx-auto px-6 py-32">
-          <div className="text-center mb-20">
-            <div
-              className="inline-flex items-center gap-2 mb-6 px-4 py-2 rounded-full"
-              style={{
-                background:
-                  "linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%)",
-                border: "1px solid rgba(59, 130, 246, 0.3)",
-              }}
-            >
-              <Sparkles size={16} className="text-blue-400" />
-              <span className="text-blue-400 text-xs font-bold uppercase tracking-widest">
-                Who We Are
-              </span>
+        <section id="about" className="mx-auto max-w-7xl px-6 py-24">
+          <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-blue-400">
+                About the project
+              </p>
+              <h2 className="mt-5 text-4xl font-bold leading-tight text-white md:text-5xl">
+                From recorded footage
+                <span className="block text-slate-500">to a space you can explore.</span>
+              </h2>
             </div>
-
-            <h2
-              className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight"
-              style={{ fontFamily: '"Orbitron", monospace' }}
-            >
-              ABOUT{" "}
-              <span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-violet-400 to-pink-400">
-                FORENSIQ
-              </span>
-            </h2>
-
-            <div className="h-1.5 w-32 bg-gradient-to-r from-blue-500 via-violet-500 to-pink-500 mx-auto rounded-full" />
-          </div>
-
-          <div className="max-w-5xl mx-auto">
-            {/* Main Content Card */}
-            <div
-              className="relative p-12 md:p-16 rounded-3xl overflow-hidden group"
-              style={{
-                background:
-                  "linear-gradient(135deg, rgba(15, 23, 42, 0.8) 0%, rgba(30, 41, 59, 0.6) 100%)",
-                border: "1px solid rgba(59, 130, 246, 0.3)",
-                boxShadow:
-                  "0 20px 60px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(59, 130, 246, 0.1) inset",
-              }}
-            >
-              {/* Animated gradient overlay */}
-              <div
-                className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-700"
-                style={{
-                  background:
-                    "radial-gradient(circle at center, rgba(59, 130, 246, 0.05) 0%, transparent 70%)",
-                }}
-              />
-
-              {/* Corner accents */}
-              <div className="absolute top-0 left-0 w-20 h-20 border-l-2 border-t-2 border-blue-500/50 rounded-tl-3xl" />
-              <div className="absolute bottom-0 right-0 w-20 h-20 border-r-2 border-b-2 border-violet-500/50 rounded-br-3xl" />
-
-              <div className="relative z-10 space-y-8">
-                {/* Opening statement */}
-                <div className="space-y-6">
-                  <h3
-                    className="text-3xl md:text-4xl font-bold text-white leading-tight"
-                    style={{ fontFamily: '"Rajdhani", sans-serif' }}
-                  >
-                    Pioneering the Future of{" "}
-                    <span className="text-blue-400">Forensic Intelligence</span>
-                  </h3>
-
-                  <p className="text-xl text-slate-300 leading-relaxed">
-                    <span className="text-blue-400 font-bold">
-                      Forensiq Suite
-                    </span>{" "}
-is a video-to-3D reconstruction project. It brings frame extraction,
-                    photogrammetry, Gaussian Splatting, and depth estimation
-                    together in a single web interface.
-                  </p>
+            <div className="space-y-6 border-l border-slate-800 pl-6 md:pl-9">
+              <p className="text-lg leading-relaxed text-slate-300">
+                Forensiq is a browser-based 3D reconstruction project. It brings
+                together video frame extraction, photogrammetry, Gaussian
+                Splatting, and depth estimation so reconstructed scenes can be
+                reviewed in one place.
+              </p>
+              <p className="leading-relaxed text-slate-400">
+                COLMAP estimates camera poses and sparse geometry from the
+                extracted frames. The Gaussian Splatting pipeline creates a
+                viewable scene, while the Depth Anything V2 workflow produces
+                an additional depth-based point-cloud view. These outputs are
+                complementary representations, not a guarantee of
+                survey-grade measurements or courtroom-ready evidence.
+              </p>
+              <div className="grid gap-5 border-t border-slate-800 pt-6 sm:grid-cols-2">
+                <div>
+                  <div className="text-sm font-semibold text-white">Reconstruction</div>
+                  <p className="mt-1 text-sm text-slate-500">COLMAP · Gaussian Splatting</p>
                 </div>
-
-                
-                {/* Technology description */}
-                <div className="space-y-6 pt-6 border-t border-slate-700/50">
-                  <p className="text-lg text-slate-300 leading-relaxed">
-                    Our platform leverages advanced{" "}
-                    <span className="text-violet-400 font-semibold">
-                      computer vision
-                    </span>
-                    ,
-                    <span className="text-blue-400 font-semibold">
-                      {" "}
-                      neural networks
-                    </span>
-                    , and
-                    <span className="text-pink-400 font-semibold">
-                      {" "}
-                      photogrammetry
-                    </span>{" "}
-                    to estimate camera motion and scene structure from video.
-                    The resulting scene can be inspected in the browser using
-                    the available reconstruction views.
-                  </p>
-
-
-                </div>
-
-                {/* Mission statement */}
-                <div
-                  className="mt-8 p-8 rounded-2xl relative overflow-hidden"
-                  style={{
-                    background:
-                      "linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%)",
-                    border: "1px solid rgba(59, 130, 246, 0.3)",
-                  }}
-                >
-                  <div className="absolute top-0 right-0 w-40 h-40 bg-blue-500/10 rounded-full blur-3xl" />
-                  <div className="relative z-10">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-1 h-12 bg-gradient-to-b from-blue-500 to-violet-500 rounded-full" />
-                      <h4
-                        className="text-2xl font-bold text-white"
-                        style={{ fontFamily: '"Rajdhani", sans-serif' }}
-                      >
-                        Our Mission
-                      </h4>
-                    </div>
-                    <p className="text-lg text-slate-300 leading-relaxed ml-7">
-                      To make video-based 3D reconstruction more accessible
-                      through a practical workflow for extracting frames,
-                      estimating scene geometry, and exploring reconstructed
-                      results.
-                    </p>
-                  </div>
+                <div>
+                  <div className="text-sm font-semibold text-white">Depth workflow</div>
+                  <p className="mt-1 text-sm text-slate-500">Depth Anything V2 · point cloud</p>
                 </div>
               </div>
             </div>
-
-            {/* Bottom accent line */}
-            <div className="mt-12 flex justify-center">
-              <div className="h-1 w-96 bg-gradient-to-r from-transparent via-blue-500 to-transparent rounded-full opacity-50" />
-            </div>
           </div>
-        </div>
+        </section>
 
         {/* Contact Section */}
         <div id="contact" className="max-w-7xl mx-auto px-6 py-20">
