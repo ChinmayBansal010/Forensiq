@@ -1,4 +1,5 @@
 --extra-index-url https://download.pytorch.org/whl/cu126
+
 # Core API
 fastapi
 uvicorn[standard]
@@ -11,11 +12,12 @@ numpy
 scipy
 
 # ML / CV
-torch
-torchvision
-torchaudio
+torch==2.14.1
+torchvision==0.29.1
+torchaudio==2.14.1
 ultralytics
 gsplat==1.5.3
+transformers
 
 # Utilities
 tqdm
