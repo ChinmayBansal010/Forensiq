@@ -181,7 +181,7 @@ const App: React.FC = () => {
             }
           />
 
-          {/* FALLBACK */>
+          {/* FALLBACK */}
           <Route path="*" element={<Navigate to="/" replace />} />
 
         </Routes>
