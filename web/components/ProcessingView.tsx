@@ -122,7 +122,7 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
           </div>
           
           <h1 className="text-4xl md:text-5xl font-black text-white mb-3 text-blue-300" style={{ fontFamily: '"Orbitron", monospace' }}>
-            Processing Reconstruction
+            Processing video
           </h1>
           <p className="text-slate-400 font-mono text-sm">
             Job ID: <span className="text-blue-400">{jobId}</span>
@@ -140,7 +140,7 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
           {/* Progress Bar */}
           <div className="mb-8">
             <div className="flex justify-between items-center mb-3">
-              <span className="text-sm font-bold text-slate-300">Pipeline Progress</span>
+              <span className="text-sm font-bold text-slate-300">Progress</span>
               <span className="text-2xl font-black text-blue-400">{progress}%</span>
             </div>
 
@@ -216,11 +216,11 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
                           className="text-xs text-slate-400 mt-1 flex items-center gap-2"
                         >
                           <Loader2 className="w-3 h-3 animate-spin" />
-                          Processing...
+                          Working...
                         </motion.p>
                       )}
                       {isCompleted && (
-                        <p className="text-xs text-green-400/60 mt-1">Completed</p>
+                        <p className="text-xs text-green-400/60 mt-1">Complete</p>
                       )}
                     </div>
 
@@ -247,7 +247,7 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
             >
               <AlertTriangle className="w-6 h-6 text-red-400 flex-shrink-0 mt-1" />
               <div className="flex-1">
-                <h3 className="text-red-400 font-bold mb-1">Processing Error</h3>
+                <h3 className="text-red-400 font-bold mb-1">Processing failed</h3>
                 <p className="text-red-300/80 text-sm">{error}</p>
                 
                 {status === "FAILED" && (
@@ -268,7 +268,7 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
                     }}
                     className="mt-4 px-6 py-2.5 bg-red-500 hover:bg-red-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-red-500/30"
                   >
-                    Retry Job
+                    Retry processing
                   </motion.button>
                 )}
               </div>
@@ -276,7 +276,7 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
           )}
         </AnimatePresence>
 
-        {/* Activity Logs */}
+        {/* Processing activitys */}
         {logs.length > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -286,7 +286,7 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
           >
             <h3 className="text-slate-400 text-sm font-bold mb-3 flex items-center gap-2">
               <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
-              Activity Log
+              Processing activity
             </h3>
             <div className="space-y-2 font-mono text-xs">
               {logs.map((log, i) => (
