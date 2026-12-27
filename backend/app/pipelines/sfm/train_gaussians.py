@@ -164,18 +164,55 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
         opacities = params["opacities"].detach().float().cpu().numpy()
         rgb = torch.sigmoid(params["colors"].detach()).float().cpu().numpy()
 
-    keep = 1.0 / (1.0 + np.exp(-np.clip(opacities, -30.0, 30.0))) > 0.005
+    linear_scales = np.exp(np.clip(scales, -20.0, 20.0))
+    opacity_values = 1.0 / (1.0 + np.exp(-np.clip(opacities, -30.0, 30.0)))
+    scene_extent = max(float(np.linalg.norm(np.ptp(means, axis=0))), 1e-6)
+    max_scale = scene_extent * float(os.getenv("GSPLAT_EXPORT_MAX_SCALE_RATIO", "0.025"))
+    max_anisotropy = float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "20.0"))
+    min_opacity = float(os.getenv("GSPLAT_EXPORT_MIN_OPACITY", "0.02"))
+
+    finite = (
+        np.isfinite(means).all(axis=1)
+        & np.isfinite(scales).all(axis=1)
+        & np.isfinite(quats).all(axis=1)
+        & np.isfinite(opacities)
+        & np.isfinite(rgb).all(axis=1)
+    )
+    largest_scale = linear_scales.max(axis=1)
+    smallest_scale = linear_scales.min(axis=1).clip(min=1e-8)
+    anisotropy = largest_scale / smallest_scale
+
+    keep = (
+        finite
+        & (opacity_values >= min_opacity)
+        & (largest_scale <= max_scale)
+        & (anisotropy <= max_anisotropy)
+    )
+
+    original_count = len(means)
     means = means[keep]
     scales = scales[keep]
     quats = quats[keep]
     opacities = opacities[keep]
     rgb = rgb[keep]
+    opacity_values = opacity_values[keep]
+
+    logger.info(
+        "Gaussian export filtering: {} → {} splats (opacity ≥ {:.3f}, max scale {:.5f}, anisotropy ≤ {:.1f})",
+        original_count,
+        len(means),
+        min_opacity,
+        max_scale,
+        max_anisotropy,
+    )
 
     if len(means) == 0:
-        raise RuntimeError("Gaussian optimization produced no visible splats.")
+        raise RuntimeError(
+            "Gaussian export filtering removed every splat. Relax the export thresholds."
+        )
 
     if len(means) > max_gaussians:
-        selected = np.argpartition(opacities, -max_gaussians)[-max_gaussians:]
+        selected = np.argpartition(opacity_values, -max_gaussians)[-max_gaussians:]
         means = means[selected]
         scales = scales[selected]
         quats = quats[selected]
