@@ -184,14 +184,14 @@ const Dashboard: React.FC = () => {
       navigate(`/processing/${result.job_id}`);
     } catch (err) {
       console.error(err);
-      setError(err instanceof Error ? err.message : "Failed to upload video.");
+      setError(err instanceof Error ? err.message : "We couldn't upload the video.");
     } finally {
       setUploading(false);
     }
   };
 
   const handleDelete = async (jobId: string) => {
-    if (!confirm("Are you sure you want to delete this reconstruction?"))
+    if (!confirm("Delete this reconstruction? This can't be undone."))
       return;
 
     try {
@@ -294,7 +294,7 @@ const Dashboard: React.FC = () => {
                     className="group-hover:rotate-90 transition-transform duration-300"
                   />
                 )}
-                <span>New operation</span>
+                <span>New reconstruction</span>
               </div>
             </motion.button>
           </div>
@@ -383,13 +383,13 @@ const Dashboard: React.FC = () => {
               <h2
                 className="mb-3 text-2xl font-semibold tracking-tight text-white"
               >
-                {uploading ? "UPLOADING..." : "UPLOAD FOOTAGE"}
+                {uploading ? "Uploading video..." : "Upload a video"}
               </h2>
               <p className="text-[#c3d2ec] mb-2 text-lg">
-                Drop a video here or choose a file
+                Drag a video here, or choose a file.
               </p>
               <p className="text-xs text-[#a9b8d2] mb-6">
-                MP4, AVI or MOV · Maximum file size 500MB
+                MP4, AVI, or MOV · Up to 500 MB.
               </p>
 
               {uploading && (
@@ -409,7 +409,7 @@ const Dashboard: React.FC = () => {
                   <div className="flex items-center justify-center gap-2 mt-4">
                     <div className="w-2 h-2 bg-[#93c5fd] rounded-full animate-ping" />
                     <p className="text-xs text-[#93c5fd] font-bold font-mono">
-                      PROCESSING FILE...
+                      Uploading video...
                     </p>
                   </div>
                 </motion.div>
@@ -448,7 +448,7 @@ const Dashboard: React.FC = () => {
                 />
                 <input
                   type="text"
-                  placeholder="Search operations by filename..."
+                  placeholder="Search by filename..."
                   className="dashboard-search-input w-full rounded-md border py-3 pl-11 pr-4 text-sm transition-colors focus:outline-none"
                   value={searchQuery}
                   onChange={(e) => {
@@ -462,20 +462,20 @@ const Dashboard: React.FC = () => {
                 {(["ALL", "COMPLETED", "PROCESSING", "FAILED"] as const).map(
                   (status) => (
                     <motion.button
-                      key={status}
+                      key={status === "ALL" ? "All" : status.charAt(0) + status.slice(1).toLowerCase()}
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}
                       onClick={() => {
                         setStatusFilter(status);
                         setCurrentPage(1);
                       }}
-                      className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all uppercase tracking-wider ${
+                      className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all tracking-wider ${
                         statusFilter === status
                           ? "bg-[#2563eb] text-white"
                           : "text-[#c3d2ec] hover:text-white hover:bg-[#1b3152]"
                       }`}
                     >
-                      {status}
+                      {status === "ALL" ? "All" : status.charAt(0) + status.slice(1).toLowerCase()}
                     </motion.button>
                   )
                 )}
@@ -520,10 +520,10 @@ const Dashboard: React.FC = () => {
                       className="text-2xl font-black text-[#8fa3c2] mb-2"
                       style={{ fontFamily: '"Orbitron", monospace' }}
                     >
-                      NO OPERATIONS FOUND
+                      {jobs.length === 0 ? "No reconstructions yet" : "No matching reconstructions"}
                     </h3>
                     <p className="text-[#8fa3c2] text-sm">
-                      Upload a video to begin reconstruction
+                      {jobs.length === 0 ? "Upload a video to create your first reconstruction." : "Try a different filename or status filter."}
                     </p>
                   </motion.div>
                 ) : (
@@ -714,7 +714,7 @@ const getStatusConfig = (status: string) => {
         color: "text-blue-300",
         bg: "bg-blue-500/10",
         border: "border-blue-400/30",
-        label: "COMPLETED",
+        label: "Completed",
       };
     case "PROCESSING":
     case "RUNNING":
@@ -723,7 +723,7 @@ const getStatusConfig = (status: string) => {
         color: "text-[#93c5fd]",
         bg: "bg-[#2563eb]/10",
         border: "border-blue-500/30",
-        label: "PROCESSING",
+        label: "Processing",
         spinning: true,
       };
     case "FAILED":
@@ -732,7 +732,7 @@ const getStatusConfig = (status: string) => {
         color: "text-red-400",
         bg: "bg-red-500/10",
         border: "border-red-500/30",
-        label: "FAILED",
+        label: "Failed",
       };
     default:
       return {
@@ -740,7 +740,7 @@ const getStatusConfig = (status: string) => {
         color: "text-[#a9b8d2]",
         bg: "bg-[#17243a]/10",
         border: "border-slate-600/30",
-        label: "PENDING",
+        label: "Pending",
       };
   }
 };
@@ -821,7 +821,7 @@ const StatCard3D: React.FC<{
             />
           </motion.div>
           <div
-            className={`text-xs font-black ${theme.text} uppercase tracking-wider opacity-50`}
+            className={`text-xs font-black ${theme.text} tracking-wider opacity-50`}
           >
             {label}
           </div>
