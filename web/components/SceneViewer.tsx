@@ -1,16 +1,12 @@
 import React, { useMemo, useEffect, useState, useCallback } from "react";
-import { Canvas, useLoader, useThree } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 import { DropInViewer, SceneFormat } from "@mkkellogg/gaussian-splats-3d";
 import * as THREE from "three";
 import { SceneData, Trajectory } from "../types";
 import { CameraFrustums } from "./CameraFrustums";
-
-const API_BASE = (import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000").replace(/\/$/, "");
-
-const resolveAssetUrl = (url: string) =>
-  /^https?:\/\//i.test(url) ? url : `${API_BASE}${url.startsWith("/") ? "" : "/"}${url}`;
+import { fetchAuthenticatedBlob } from "../services/api";
 
 const ScenePoints = ({ points }: { points: SceneData["points"] }) => {
   const geometry = useMemo(() => {
@@ -49,7 +45,40 @@ const ScenePoints = ({ points }: { points: SceneData["points"] }) => {
 };
 
 const DensePointCloud = ({ url }: { url: string }) => {
-  const geometry = useLoader(PLYLoader, resolveAssetUrl(url));
+  const [geometry, setGeometry] = useState<THREE.BufferGeometry | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let loadedGeometry: THREE.BufferGeometry | null = null;
+
+    const loadGeometry = async () => {
+      try {
+        const blob = await fetchAuthenticatedBlob(url);
+        const buffer = await blob.arrayBuffer();
+        const parsedGeometry = new PLYLoader().parse(buffer);
+        loadedGeometry = parsedGeometry;
+
+        if (active) {
+          setGeometry(parsedGeometry);
+        } else {
+          parsedGeometry.dispose();
+        }
+      } catch (error) {
+        if (active) {
+          console.error("Failed to load the dense point cloud:", error);
+        }
+      }
+    };
+
+    void loadGeometry();
+
+    return () => {
+      active = false;
+      loadedGeometry?.dispose();
+    };
+  }, [url]);
+
+  if (!geometry) return null;
 
   return (
     <points geometry={geometry} scale={[1, -1, -1]}>
@@ -71,6 +100,7 @@ const GaussianSplatLayer = ({
 
   useEffect(() => {
     let disposed = false;
+    let assetObjectUrl: string | null = null;
     const activeViewer = new DropInViewer({
       gpuAcceleratedSort: false,
       sharedMemoryForWorkers: false,
@@ -87,14 +117,19 @@ const GaussianSplatLayer = ({
 
     setViewer(activeViewer);
 
-    activeViewer
-      .addSplatScene(resolveAssetUrl(url), {
-        format: SceneFormat.KSplat,
-        showLoadingUI: false,
-        progressiveLoad: false,
-        splatAlphaRemovalThreshold: 1,
-      })
-      .then(() => {
+    const loadSplatScene = async () => {
+      try {
+        const blob = await fetchAuthenticatedBlob(url);
+        if (disposed) return;
+        assetObjectUrl = URL.createObjectURL(blob);
+
+        await activeViewer.addSplatScene(assetObjectUrl, {
+          format: SceneFormat.KSplat,
+          showLoadingUI: false,
+          progressiveLoad: false,
+          splatAlphaRemovalThreshold: 1,
+        });
+
         if (disposed || !activeViewer.splatMesh) return;
 
         activeViewer.updateMatrixWorld(true);
@@ -131,19 +166,25 @@ const GaussianSplatLayer = ({
           orbitControls.target.copy(center);
           orbitControls.update();
         }
-      })
-      .catch((error: unknown) => {
+      } catch (error: unknown) {
         if (!disposed) {
           console.error("Failed to load Gaussian Splat scene:", error);
           onLoadError(error);
         }
-      });
+      }
+    };
+
+    void loadSplatScene();
 
     return () => {
       disposed = true;
-      void Promise.resolve(activeViewer.dispose()).catch((error: unknown) => {
-        console.error("Failed to dispose Gaussian Splat viewer:", error);
-      });
+      void Promise.resolve(activeViewer.dispose())
+        .catch((error: unknown) => {
+          console.error("Failed to dispose Gaussian Splat viewer:", error);
+        })
+        .finally(() => {
+          if (assetObjectUrl) URL.revokeObjectURL(assetObjectUrl);
+        });
       setViewer((current) => (current === activeViewer ? null : current));
     };
   }, [camera, controls, onLoadError, url]);
