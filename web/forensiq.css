@@ -92,3 +92,12 @@ h1, h2, h3, h4,
   letter-spacing: normal;
 }
 
+
+.dashboard-upload-panel { background-image:none !important; background-color:#101419 !important; border-color:#39424e; }
+.dashboard-upload-panel:hover { border-color:#64748b; }
+.dashboard-stats > div { min-width:0; }
+.dashboard-stats > div + div { border-left:1px solid #29313b; padding-left:1.25rem; }
+@media(max-width:767px){
+.dashboard-stats > div:nth-child(odd){border-left:0;padding-left:0}
+.dashboard-stats > div:nth-child(n+3){border-top:1px solid #29313b;padding-top:.9rem}
+}
