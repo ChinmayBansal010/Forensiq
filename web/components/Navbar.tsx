@@ -35,7 +35,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
   };
 
   const scrollToSection = (sectionId: string) => {
-    navigate({ pathname: "/", hash: sectionId });
+    navigate({ pathname: "/", hash: `#${sectionId}` });
     setMobileMenuOpen(false);
   };
 
