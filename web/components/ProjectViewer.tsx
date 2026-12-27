@@ -6,6 +6,7 @@ import EventList from "./EventList";
 import InfoPanel from "./InfoPanel";
 import { SceneData, Trajectory, TimelineEvent } from "../types";
 import { AlertCircle, ArrowLeft, Info, Eye, EyeOff, Layers } from "lucide-react";
+import { authenticatedFetch } from "../services/api";
 
 interface ProjectViewerProps {
   jobId: string;
@@ -54,7 +55,7 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
             controller.abort();
             reject(
               new Error(
-                `Request timed out after 12 seconds: GET ${API_BASE}/results/${jobId}. Check that the backend is running and VITE_API_BASE points to it.`,
+                `Request timed out after 12 seconds: GET /results/${jobId}. Check that the backend is running and VITE_API_BASE points to it.`,
               ),
             );
           }, 12000);
@@ -62,7 +63,7 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
 
         try {
           const request = (async () => {
-            const response = await fetch(`${API_BASE}/results/${jobId}`, {
+            const response = await authenticatedFetch(`/results/${jobId}`, {
               signal: controller.signal,
               headers: { Accept: "application/json" },
             });
@@ -97,7 +98,7 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
         if (cancelled) return;
         const message =
           e instanceof TypeError
-            ? `Cannot connect to the backend at ${API_BASE}. Check the backend process, VITE_API_BASE, and CORS settings. Details: ${e.message}`
+            ? `Cannot connect to the reconstruction service. Check the backend process, VITE_API_BASE, and CORS settings. Details: ${e.message}`
             : e instanceof Error
               ? e.message
               : "Unknown error occurred";
