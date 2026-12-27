@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import {
   Layers,
   Video,
@@ -15,6 +16,23 @@ interface HomeProps {
 }
 
 const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
+  const location = useLocation();
+  const [contactForm, setContactForm] = useState({
+    name: "",
+    email: "",
+    organization: "",
+    message: "",
+  });
+
+  useEffect(() => {
+    if (!location.hash) return;
+    const sectionId = decodeURIComponent(location.hash.slice(1));
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.pathname, location.hash]);
+
   const handleContactSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const subject = encodeURIComponent(`Forensiq inquiry from ${contactForm.name}`);
@@ -51,24 +69,15 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
               className="block relative"
               style={{
                 fontFamily: '"Orbitron", "Rajdhani", "Space Mono", monospace',
-                textShadow:
-                  "0 0 30px rgba(59, 130, 246, 0.5), 0 0 60px rgba(59, 130, 246, 0.3)",
+                textShadow: "0 2px 18px rgba(37, 99, 235, 0.16)",
                 letterSpacing: "-0.03em",
               }}
             >
               FORENSIQ <span className="text-blue-400">3D</span>
             </span>
             <span
-              className="block bg-clip-text text-transparent mt-2"
-              style={{
-                fontFamily: '"Orbitron", "Rajdhani", "Space Mono", monospace',
-                background:
-                  "linear-gradient(135deg, #3b82f6 0%, #8b5cf6 50%, #ec4899 100%)",
-                WebkitBackgroundClip: "text",
-                backgroundClip: "text",
-                animation: "gradient-shift 3s ease infinite",
-                backgroundSize: "200% 200%",
-              }}
+              className="block text-blue-400 mt-2"
+              style={{ fontFamily: '"Orbitron", "Rajdhani", "Space Mono", monospace' }}
             >
               RECONSTRUCTION
             </span>
@@ -85,12 +94,11 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
               onClick={onGetStarted}
               className="group relative px-10 py-5 rounded-2xl font-bold text-lg overflow-hidden transition-all duration-300 hover:scale-105"
               style={{
-                background: "linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)",
-                boxShadow:
-                  "0 10px 40px rgba(59, 130, 246, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2)",
+                background: "#2563eb",
+                boxShadow: "0 6px 18px rgba(37, 99, 235, 0.18)",
               }}
             >
-              <div className="absolute inset-0 bg-gradient-to-r from-blue-400 to-violet-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+              
               <div className="relative z-10 flex items-center gap-3 text-white">
                 <Layers size={22} />
                 OPEN WORKSPACE
@@ -129,7 +137,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
             >
               CORE <span className="text-blue-400">CAPABILITIES</span>
             </h2>
-            <div className="h-1 w-20 bg-gradient-to-r from-blue-500 to-violet-500 mx-auto rounded-full" />
+            <div className="h-1 w-12 bg-blue-500 mx-auto rounded-full" />
           </div>
 
           <div className="grid md:grid-cols-3 gap-6">
@@ -211,7 +219,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
             >
               CONTACT <span className="text-blue-400">THE PROJECT</span>
             </h2>
-            <div className="h-1 w-20 bg-gradient-to-r from-blue-500 to-violet-500 mx-auto rounded-full" />
+            <div className="h-1 w-12 bg-blue-500 mx-auto rounded-full" />
             <p className="text-slate-400 mt-4">
               Questions or feedback about Forensiq? Send an email.
             </p>
@@ -222,8 +230,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
             <div
               className="p-8 rounded-2xl relative overflow-hidden"
               style={{
-                background:
-                  "linear-gradient(135deg, rgba(15, 23, 42, 0.8) 0%, rgba(30, 41, 59, 0.6) 100%)",
+                background: "rgba(15, 23, 42, 0.82)",
                 border: "1px solid rgba(59, 130, 246, 0.2)",
                 backdropFilter: "blur(10px)",
               }}
@@ -310,12 +317,11 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                   type="submit"
                   className="w-full py-4 rounded-lg font-bold text-white relative overflow-hidden group transition-all"
                   style={{
-                    background:
-                      "linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)",
-                    boxShadow: "0 10px 30px rgba(59, 130, 246, 0.3)",
+                    background: "#2563eb",
+                    boxShadow: "0 5px 16px rgba(37, 99, 235, 0.16)",
                   }}
                 >
-                  <div className="absolute inset-0 bg-gradient-to-r from-violet-500 to-pink-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                  
                   <div className="relative z-10 flex items-center justify-center gap-2">
                     <>
                       <Send size={20} />
@@ -346,8 +352,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                   <div
                     className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
                     style={{
-                      background:
-                        "linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(139, 92, 246, 0.2) 100%)",
+                      background: "rgba(37, 99, 235, 0.12)",
                     }}
                   >
                     <Lock className="text-blue-400" size={20} />
@@ -373,8 +378,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
           className="border-t mt-20 py-10 text-center text-slate-600 text-sm relative"
           style={{
             borderColor: "rgba(59, 130, 246, 0.1)",
-            background:
-              "linear-gradient(180deg, transparent 0%, rgba(10, 14, 26, 0.8) 100%)",
+            background: "rgba(10, 14, 26, 0.55)",
           }}
         >
           <div className="max-w-7xl mx-auto px-6">
@@ -400,12 +404,6 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
         @keyframes scanline {
           0% { transform: translateY(0); }
           100% { transform: translateY(100%); }
-        }
-        
-        @keyframes gradient-shift {
-          0% { background-position: 0% 50%; }
-          50% { background-position: 100% 50%; }
-          100% { background-position: 0% 50%; }
         }
         
         @keyframes scan {
@@ -463,8 +461,7 @@ const FeatureCard: React.FC<FeatureCardProps> = ({
     <div
       className="group relative p-8 rounded-2xl transition-all duration-500 hover:scale-105 cursor-pointer overflow-hidden"
       style={{
-        background:
-          "linear-gradient(135deg, rgba(15, 23, 42, 0.6) 0%, rgba(30, 41, 59, 0.4) 100%)",
+        background: "rgba(15, 23, 42, 0.72)",
         border: `1px solid ${colorMap.border}`,
         boxShadow: "0 8px 32px rgba(0, 0, 0, 0.4)",
       }}
