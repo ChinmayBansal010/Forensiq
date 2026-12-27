@@ -1,5 +1,8 @@
 import json
+import shutil
+import subprocess
 import time
+from pathlib import Path
 
 from app.core.config import DATA_ROOT
 from app.core.job_manager import update_status
@@ -18,6 +21,41 @@ logger = get_logger()
 
 RECONSTRUCTION_FPS = 2.0
 MAX_RECONSTRUCTION_FRAMES = 1200
+
+
+def _convert_gaussian_ply_to_ksplat(input_path: Path, output_path: Path):
+    project_root = Path(__file__).resolve().parents[3]
+    converter_script = project_root / "web" / "scripts" / "create-ksplat.mjs"
+    node_executable = shutil.which("node")
+
+    if node_executable is None:
+        raise RuntimeError("Node.js is required to convert Gaussian PLY to KSPLAT.")
+    if not converter_script.is_file():
+        raise RuntimeError(f"KSPLAT converter script is missing: {converter_script}")
+
+    completed = subprocess.run(
+        [
+            node_executable,
+            str(converter_script),
+            str(input_path),
+            str(output_path),
+            "1",
+            "1",
+        ],
+        cwd=project_root,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    if completed.stdout.strip():
+        logger.info("{}", completed.stdout.strip())
+    if completed.stderr.strip():
+        logger.warning("KSPLAT converter: {}", completed.stderr.strip())
+    if not output_path.is_file() or output_path.stat().st_size == 0:
+        raise RuntimeError("KSPLAT conversion did not create a valid output file.")
+
+    return output_path
 
 
 def run_pipeline(job_id: str, uid: str):
@@ -105,10 +143,28 @@ def run_pipeline(job_id: str, uid: str):
                     "Gaussian training returned without creating a non-empty PLY file"
                 )
 
+            gaussian_asset_path = gaussian_path
+            ksplat_path = gaussian_path.with_suffix(".ksplat")
+            try:
+                gaussian_asset_path = _convert_gaussian_ply_to_ksplat(
+                    gaussian_path,
+                    ksplat_path,
+                )
+                gaussian_result["optimized_model"] = str(gaussian_asset_path)
+                gaussian_result["optimized_output_size_mb"] = round(
+                    gaussian_asset_path.stat().st_size / (1024.0 * 1024.0),
+                    2,
+                )
+            except Exception:
+                logger.exception(
+                    "KSPLAT conversion failed for job {}; serving validated PLY instead",
+                    job_id,
+                )
+
             with open(scene_path, "r", encoding="utf-8") as file:
                 scene = json.load(file)
             scene.setdefault("assets", {})["gaussian_splats"] = (
-                f"/jobs/{job_id}/results/gaussian/point_cloud.ply"
+                f"/jobs/{job_id}/results/gaussian/{gaussian_asset_path.name}"
             )
             with open(scene_path, "w", encoding="utf-8") as file:
                 json.dump(scene, file, indent=2)
