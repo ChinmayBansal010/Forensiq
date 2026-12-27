@@ -244,8 +244,6 @@ const AnimatedAvatar = ({ isTyping }: { isTyping: boolean }) => {
 
       {/* Styles */}
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=Inter:wght@400;500;600&display=swap');
-        
         .forensiq-chatbot-container {
           position: fixed;
           bottom: 0;
