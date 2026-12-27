@@ -30,7 +30,7 @@ def _resolve_ffmpeg_executable() -> str:
 def normalize_video(
     input_path: Path,
     output_path: Path,
-    fps: float = 2.0,
+    fps: float = 3.0,
 ):
     if not input_path.is_file():
         raise FileNotFoundError(f"Input video does not exist: {input_path}")
