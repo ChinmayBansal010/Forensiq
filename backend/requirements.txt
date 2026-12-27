@@ -5,6 +5,7 @@ fastapi
 uvicorn[standard]
 pydantic
 python-multipart
+httpx
 
 # Video & image processing
 opencv-python
