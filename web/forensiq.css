@@ -75,3 +75,20 @@ button, a {
     transition-duration: 0.01ms !important;
   }
 }
+
+[class*="rounded-3xl"],
+[class*="rounded-2xl"] {
+  border-radius: 0.5rem !important;
+}
+
+:where(p, span, div)[class*="rounded-full"][class*="px-"] {
+  border-radius: 0.375rem !important;
+}
+
+h1, h2, h3, h4,
+[style*="Orbitron"],
+[style*="Rajdhani"] {
+  font-family: inherit !important;
+  letter-spacing: normal;
+}
+
