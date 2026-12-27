@@ -30,18 +30,8 @@ import {
   Shield,
 } from "lucide-react";
 import { db, auth } from "../firebase";
-import {
-  collection,
-  doc,
-  setDoc,
-  deleteDoc,
-  serverTimestamp,
-  onSnapshot,
-  query,
-  orderBy,
-} from "firebase/firestore";
-
-const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
+import { authenticatedFetch } from "../services/api";
 
 interface JobMeta {
   job_id: string;
@@ -147,14 +137,11 @@ const Dashboard: React.FC = () => {
 
   // Upload Logic
   const uploadVideo = async (file: File) => {
-    const token = await auth.currentUser?.getIdToken();
-    if (!token) throw new Error("Not authenticated");
     const formData = new FormData();
     formData.append("file", file);
 
-    const res = await fetch(`${API_BASE}/upload`, {
+    const res = await authenticatedFetch("/upload", {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
       body: formData,
     });
 
@@ -168,19 +155,6 @@ const Dashboard: React.FC = () => {
       setUploading(true);
       setError(null);
       const result = await uploadVideo(file);
-      const user = auth.currentUser;
-
-      if (user) {
-        await setDoc(
-          doc(collection(db, "users", user.uid, "jobs"), result.job_id),
-          {
-            job_id: result.job_id,
-            filename: file.name,
-            status: "PROCESSING",
-            created_at: serverTimestamp(),
-          }
-        );
-      }
       navigate(`/processing/${result.job_id}`);
     } catch (err) {
       console.error(err);
@@ -195,13 +169,19 @@ const Dashboard: React.FC = () => {
       return;
 
     try {
-      const user = auth.currentUser;
-      if (!user) return;
+      const response = await authenticatedFetch(`/jobs/${jobId}`, {
+        method: "DELETE",
+      });
 
-      await deleteDoc(doc(db, "users", user.uid, "jobs", jobId));
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.detail || `Delete failed with HTTP ${response.status}.`);
+      }
+
       setSelectedJob(null);
     } catch (err) {
-      console.error("Failed to delete:", err);
+      console.error("Failed to delete reconstruction:", err);
+      setError(err instanceof Error ? err.message : "The reconstruction could not be deleted.");
     }
   };
 
