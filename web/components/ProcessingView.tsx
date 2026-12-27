@@ -28,12 +28,13 @@ type JobStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED";
 // Stage icons mapping
 const stageIcons: { [key: string]: React.ElementType } = {
   UPLOAD: Server,
-  FEATURE_EXTRACTION: Eye,
-  FEATURE_MATCHING: GitBranch,
-  RECONSTRUCTION: Box,
-  DENSE_RECONSTRUCTION: Layers,
-  OBJECT_DETECTION: Cpu,
-  TRACKING: Zap,
+  EXTRACT_FRAMES: Eye,
+  SFM: GitBranch,
+  GAUSSIAN_SPLATTING: Sparkles,
+  DETECTION: Cpu,
+  TRAJECTORIES: Zap,
+  TIMELINE: Layers,
+  COMPLETED: CheckCircle2,
 };
 
 const ProcessingView: React.FC<ProcessingViewProps> = ({
@@ -94,12 +95,13 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
 
   const allStages = [
     { key: "UPLOAD", label: "Upload" },
-    { key: "FEATURE_EXTRACTION", label: "Feature Extraction" },
-    { key: "FEATURE_MATCHING", label: "Feature Matching" },
-    { key: "RECONSTRUCTION", label: "3D Reconstruction" },
-    { key: "DENSE_RECONSTRUCTION", label: "Dense Points" },
-    { key: "OBJECT_DETECTION", label: "Object Detection" },
-    { key: "TRACKING", label: "Trajectory Tracking" },
+    { key: "EXTRACT_FRAMES", label: "Frame Extraction" },
+    { key: "SFM", label: "COLMAP Reconstruction" },
+    { key: "GAUSSIAN_SPLATTING", label: "Gaussian Splatting" },
+    { key: "DETECTION", label: "Object Detection" },
+    { key: "TRAJECTORIES", label: "Trajectory Tracking" },
+    { key: "TIMELINE", label: "Timeline Generation" },
+    { key: "COMPLETED", label: "Completed" },
   ];
 
   const currentStageIndex = allStages.findIndex(s => s.key === stage);
