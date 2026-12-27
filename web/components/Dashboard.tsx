@@ -244,7 +244,7 @@ const Dashboard: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-black text-slate-200 relative overflow-hidden">
+    <div className="min-h-screen bg-[#0a0e1a] text-slate-200 relative overflow-hidden">
       {/* Cyberpunk Grid Background */}
       <div className="fixed inset-0 pointer-events-none">
       </div>
@@ -300,7 +300,7 @@ const Dashboard: React.FC = () => {
           </div>
         </motion.div>
 
-        <section className="dashboard-stats mb-8 grid grid-cols-2 gap-4 rounded-lg border border-[#203b60] bg-[#0d1929] px-5 py-4 md:grid-cols-4">
+        <section className="dashboard-stats mb-8 grid grid-cols-2 gap-4 rounded-lg border border-[#29486f] bg-[#111d30] px-5 py-4 md:grid-cols-4">
           <div><p className="text-xs uppercase tracking-wide text-slate-500">Total jobs</p><p className="mt-2 text-2xl font-semibold text-white">{jobs.length}</p></div>
           <div><p className="text-xs uppercase tracking-wide text-slate-500">Completed</p><p className="mt-2 text-2xl font-semibold text-white">{completedJobs}</p></div>
           <div><p className="text-xs uppercase tracking-wide text-slate-500">Processing</p><p className="mt-2 text-2xl font-semibold text-white">{processingJobs}</p></div>
@@ -321,8 +321,8 @@ const Dashboard: React.FC = () => {
                 dashboard-upload-panel relative min-h-[390px] rounded-lg border flex flex-col items-center justify-center text-center p-8 transition-colors overflow-hidden
                 ${
                   isDragging
-                    ? "border-blue-300 bg-[#102b4c]"
-                    : "border-dashed border-[#315783] bg-[#0d1929] hover:border-blue-400"
+                    ? "border-cyan-300 bg-[#12365a]"
+                    : "border-dashed border-[#34577f] bg-[#101f33] hover:border-blue-400 hover:bg-[#132943]"
                 }
                 ${
                   uploading ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
@@ -372,11 +372,11 @@ const Dashboard: React.FC = () => {
                       }
                     : { type: "spring", stiffness: 300 }
                 }
-                className="mb-6 flex h-14 w-14 items-center justify-center rounded-lg border border-blue-500/50 bg-[#102b4c]"
+                className="mb-6 flex h-14 w-14 items-center justify-center rounded-lg border border-cyan-400/50 bg-[#15385c]"
               >
                 <UploadCloud
                   size={27}
-                  className="relative z-10 text-blue-300"
+                  className="relative z-10 text-cyan-300"
                 />
               </motion.div>
 
@@ -385,10 +385,10 @@ const Dashboard: React.FC = () => {
               >
                 {uploading ? "UPLOADING..." : "UPLOAD FOOTAGE"}
               </h2>
-              <p className="text-slate-400 mb-2 text-lg">
+              <p className="text-slate-300 mb-2 text-lg">
                 Drop a video here or choose a file
               </p>
-              <p className="text-xs text-slate-600 font-mono mb-6">
+              <p className="text-xs text-slate-400 mb-6">
                 MP4, AVI or MOV · Maximum file size 500MB
               </p>
 
@@ -449,7 +449,7 @@ const Dashboard: React.FC = () => {
                 <input
                   type="text"
                   placeholder="Search operations by filename..."
-                  className="w-full rounded-md border border-[#29466b] bg-[#0d1929] py-3 pl-11 pr-4 text-sm text-slate-200 placeholder:text-slate-500 focus:border-blue-400 focus:outline-none transition-colors"
+                  className="w-full rounded-md border border-[#34577f] bg-[#111d30] py-3 pl-11 pr-4 text-sm text-slate-100 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none transition-colors"
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
@@ -458,7 +458,7 @@ const Dashboard: React.FC = () => {
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-1 rounded-md border border-[#29466b] bg-[#0d1929] p-1">
+              <div className="flex flex-wrap items-center gap-1 rounded-md border border-[#34577f] bg-[#111d30] p-1">
                 {(["ALL", "COMPLETED", "PROCESSING", "FAILED"] as const).map(
                   (status) => (
                     <motion.button
@@ -472,7 +472,7 @@ const Dashboard: React.FC = () => {
                       className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all uppercase tracking-wider ${
                         statusFilter === status
                           ? "bg-blue-600 text-white"
-                          : "text-slate-400 hover:text-white hover:bg-blue-950/70"
+                          : "text-slate-300 hover:text-white hover:bg-[#1c3554]"
                       }`}
                     >
                       {status}
@@ -483,14 +483,14 @@ const Dashboard: React.FC = () => {
             </div>
 
             {/* List Header */}
-            <div className="grid grid-cols-12 gap-4 px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-widest bg-[#10213a] rounded-t-lg border border-b-0 border-[#29466b]">
+            <div className="grid grid-cols-12 gap-4 px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-widest bg-[#172b45] rounded-t-lg border border-b-0 border-[#34577f]">
               <div className="col-span-6">Filename</div>
               <div className="col-span-3">Status</div>
               <div className="col-span-3 text-right">Created</div>
             </div>
 
             {/* List Items */}
-            <div className="space-y-3 flex-1 bg-[#0b1727] border border-t-0 border-[#29466b] rounded-b-lg p-3 min-h-[500px]">
+            <div className="space-y-3 flex-1 bg-[#0e192a] border border-t-0 border-[#34577f] rounded-b-lg p-3 min-h-[500px]">
               <AnimatePresence mode="popLayout">
                 {currentJobs.length === 0 ? (
                   <motion.div
@@ -543,8 +543,8 @@ const Dashboard: React.FC = () => {
                         whileHover={{ scale: 1.02, x: 5 }}
                         className={`group grid grid-cols-12 gap-4 items-center p-5 rounded-2xl transition-all cursor-pointer backdrop-blur-xl ${
                           isSelected
-                            ? "bg-cyan-500/10 border-2 border-cyan-500/50 shadow-xl shadow-cyan-500/20"
-                            : "bg-slate-900/40 border border-slate-800/50 hover:border-cyan-500/30 hover:bg-slate-800/60 hover:shadow-lg"
+                            ? "bg-[#17385b] border-2 border-cyan-400/70"
+                            : "bg-[#14243a] border border-[#263d5b] hover:border-blue-400/70 hover:bg-[#192d48]"
                         }`}
                         onClick={() =>
                           setSelectedJob(isSelected ? null : job.job_id)
@@ -560,7 +560,7 @@ const Dashboard: React.FC = () => {
                             <FileVideo size={20} />
                           </motion.div>
                           <div className="min-w-0 flex-1">
-                            <p className="font-bold text-white truncate group-hover:text-cyan-400 transition-colors text-base">
+                            <p className="font-semibold text-white truncate group-hover:text-cyan-300 transition-colors text-base">
                               {job.filename}
                             </p>
                             <p className="text-xs text-slate-500 mt-1 font-mono">
@@ -598,7 +598,7 @@ const Dashboard: React.FC = () => {
                                 e.stopPropagation();
                                 navigate(`/viewer/${job.job_id}`);
                               }}
-                              className="p-2.5 rounded-xl bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-cyan-400 hover:from-cyan-500 hover:to-blue-500 hover:text-white transition-all border border-cyan-500/30 shadow-lg"
+                              className="p-2.5 rounded-lg bg-[#163a5c] text-cyan-300 hover:bg-blue-600 hover:text-white transition-colors border border-[#2d668f]"
                             >
                               <Play size={16} />
                             </motion.button>
@@ -611,7 +611,7 @@ const Dashboard: React.FC = () => {
                               e.stopPropagation();
                               handleDelete(job.job_id);
                             }}
-                            className="p-2.5 rounded-xl bg-red-500/20 text-red-400 hover:bg-red-500 hover:text-white transition-all border border-red-500/30 shadow-lg"
+                            className="p-2.5 rounded-lg bg-[#3a202b] text-rose-300 hover:bg-rose-600 hover:text-white transition-colors border border-[#74404d]"
                           >
                             <Trash2 size={16} />
                           </motion.button>
@@ -651,7 +651,7 @@ const Dashboard: React.FC = () => {
                     whileTap={{ scale: 0.95 }}
                     disabled={currentPage === 1}
                     onClick={() => setCurrentPage((p) => p - 1)}
-                    className="p-3 rounded-xl bg-slate-800/50 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-all border border-slate-700/50"
+                    className="p-3 rounded-lg bg-[#172b45] hover:bg-[#213d60] disabled:opacity-30 disabled:cursor-not-allowed transition-colors border border-[#34577f]"
                   >
                     <ChevronLeft size={20} />
                   </motion.button>
@@ -667,8 +667,8 @@ const Dashboard: React.FC = () => {
                           onClick={() => setCurrentPage(pageNum)}
                           className={`w-10 h-10 rounded-xl text-sm font-black transition-all ${
                             currentPage === pageNum
-                              ? "bg-gradient-to-r from-cyan-500 to-blue-500 text-white shadow-xl shadow-cyan-500/30"
-                              : "bg-slate-800/50 hover:bg-slate-700 text-slate-400 border border-slate-700/50"
+                              ? "bg-blue-600 text-white"
+                              : "bg-[#172b45] hover:bg-[#213d60] text-slate-300 border border-[#34577f]"
                           }`}
                         >
                           {pageNum}
