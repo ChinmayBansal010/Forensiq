@@ -268,25 +268,11 @@ const Dashboard: React.FC = () => {
         >
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
             <div className="flex-1">
-<h1 className="text-5xl sm:text-6xl lg:text-7xl font-black mb-4 tracking-tight leading-[1.08]">
-                <span
-                  className="text-white"
-                  style={{ fontFamily: '"Orbitron", monospace' }}
-                >
-                  PROJECT
-                </span>
-                <br />
-                <span
-                  className="text-cyan-400"
-                  style={{ fontFamily: '"Orbitron", monospace' }}
-                >
-                  DASHBOARD
-                </span>
-              </h1>
+<p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Workspace</p>
+              <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-white">Your reconstructions</h1>
 
               <p className="text-slate-400 text-lg max-w-2xl">
-                Real-time forensic reconstruction pipeline • Neural processing •
-                3D analysis
+                Upload footage, track processing, and open completed 3D scenes.
               </p>
             </div>
 
@@ -323,7 +309,7 @@ const Dashboard: React.FC = () => {
           </div>
         </motion.div>
 
-        <section className="mb-10 grid grid-cols-2 gap-4 border-y border-slate-800 py-5 md:grid-cols-4">
+        <section className="dashboard-stats mb-8 grid grid-cols-2 gap-4 rounded-lg border border-slate-800 bg-[#101419] px-5 py-4 md:grid-cols-4">
           <div><p className="text-xs uppercase tracking-wide text-slate-500">Total jobs</p><p className="mt-2 text-2xl font-semibold text-white">{jobs.length}</p></div>
           <div><p className="text-xs uppercase tracking-wide text-slate-500">Completed</p><p className="mt-2 text-2xl font-semibold text-white">{completedJobs}</p></div>
           <div><p className="text-xs uppercase tracking-wide text-slate-500">Processing</p><p className="mt-2 text-2xl font-semibold text-white">{processingJobs}</p></div>
@@ -341,11 +327,11 @@ const Dashboard: React.FC = () => {
           >
             <div
               className={`
-                relative h-[500px] border-2 border-dashed rounded-3xl flex flex-col items-center justify-center text-center p-8 transition-all backdrop-blur-2xl overflow-hidden
+                dashboard-upload-panel relative min-h-[390px] rounded-lg border flex flex-col items-center justify-center text-center p-8 transition-colors overflow-hidden
                 ${
                   isDragging
-                    ? "border-cyan-400 bg-cyan-500/20 shadow-2xl shadow-cyan-500/50 scale-105"
-                    : "border-slate-700/50 hover:border-blue-500/50 bg-gradient-to-br from-slate-900/50 via-slate-800/30 to-slate-900/50 hover:shadow-xl hover:shadow-blue-500/20"
+                    ? "border-slate-300 bg-[#18202a]"
+                    : "border-dashed border-slate-700 bg-[#101419] hover:border-slate-500"
                 }
                 ${
                   uploading ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
@@ -400,12 +386,12 @@ const Dashboard: React.FC = () => {
                       }
                     : { type: "spring", stiffness: 300 }
                 }
-                className="relative w-32 h-32 rounded-3xl bg-gradient-to-br from-blue-500/20 via-cyan-500/20 to-blue-500/20 flex items-center justify-center mb-8 border-2 border-blue-500/30 shadow-2xl"
+                className="mb-6 flex h-14 w-14 items-center justify-center rounded-lg border border-slate-700 bg-[#1a222c]"
               >
                 <div className="absolute inset-0 bg-gradient-to-r from-blue-500/0 via-cyan-500/20 to-blue-500/0 rounded-3xl animate-pulse" />
                 <UploadCloud
-                  size={56}
-                  className="text-cyan-400 relative z-10"
+                  size={27}
+                  className="relative z-10 text-slate-300"
                 />
               </motion.div>
 
@@ -416,10 +402,10 @@ const Dashboard: React.FC = () => {
                 {uploading ? "UPLOADING..." : "UPLOAD FOOTAGE"}
               </h2>
               <p className="text-slate-400 mb-2 text-lg">
-                Drag & drop or click to browse
+                Drop a video here or choose a file
               </p>
               <p className="text-xs text-slate-600 font-mono mb-6">
-                Supported formats: MP4 • AVI • MOV • Maximum 500MB
+                MP4, AVI or MOV · Maximum file size 500MB
               </p>
 
               {uploading && (
@@ -488,7 +474,7 @@ const Dashboard: React.FC = () => {
                 <input
                   type="text"
                   placeholder="Search operations by filename..."
-                  className="w-full bg-slate-900/50 border border-slate-700/50 rounded-2xl pl-12 pr-6 py-4 text-sm focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-all backdrop-blur-xl font-mono"
+                  className="w-full rounded-md border border-slate-800 bg-[#101419] py-3 pl-11 pr-4 text-sm text-slate-200 placeholder:text-slate-600 focus:border-slate-500 focus:outline-none transition-colors"
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
@@ -497,7 +483,7 @@ const Dashboard: React.FC = () => {
                 />
               </div>
 
-              <div className="flex bg-slate-900/50 p-1.5 rounded-2xl border border-slate-700/50 backdrop-blur-xl">
+              <div className="flex flex-wrap items-center gap-1 rounded-md border border-slate-800 bg-[#101419] p-1">
                 {(["ALL", "COMPLETED", "PROCESSING", "FAILED"] as const).map(
                   (status) => (
                     <motion.button
