@@ -42,7 +42,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
         {/* Hero Section */}
         <div className="max-w-7xl mx-auto px-6 py-20 text-center">
           <div className="inline-flex items-center gap-3 mb-7 text-xs font-semibold uppercase tracking-[0.22em] text-slate-400">
-            VIDEO-BASED 3D RECONSTRUCTION
+            Video-based 3D reconstruction
           </div>
 
           <h1 className="text-6xl md:text-8xl font-black text-white mb-6 tracking-tighter relative">
@@ -71,7 +71,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
             >
               
               <div className="relative z-10 flex items-center gap-3 text-white">
-                OPEN WORKSPACE
+                Open workspace
               </div>
             </button>
 
@@ -101,7 +101,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
         {/* Features Section */}
         <div id="features" className="max-w-7xl mx-auto px-6 py-20">
           <div className="mb-12 max-w-2xl">
-            <p className="text-sm text-slate-500 mb-3">WHAT THE SOFTWARE DOES</p>
+            <p className="text-sm text-slate-500 mb-3">What the software does</p>
             <h2 className="text-3xl md:text-4xl font-semibold text-white tracking-tight">A practical reconstruction pipeline</h2>
           </div>
 
@@ -170,7 +170,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
             <h2
               className="text-4xl font-black text-white mb-4"
             >
-              CONTACT <span className="text-blue-400">THE PROJECT</span>
+              Contact <span className="text-blue-400">the project</span>
             </h2>
             <div className="h-px w-16 bg-slate-600" />
             <p className="text-slate-400 mt-4">
@@ -187,13 +187,13 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
               <h3
                 className="text-2xl font-bold text-white mb-6"
               >
-                Send a Message
+                Send a message
               </h3>
 
               <form onSubmit={handleContactSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs uppercase text-slate-400 mb-2 font-semibold tracking-wider">
-                    Full Name
+                    Name
                   </label>
                   <input
                     type="text"
@@ -203,13 +203,13 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                       setContactForm({ ...contactForm, name: e.target.value })
                     }
                     className="w-full px-4 py-3 rounded-lg bg-slate-900/50 border border-slate-700 text-white placeholder-slate-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all outline-none"
-                    placeholder="Enter your full name"
+                    placeholder="Your name"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs uppercase text-blue-400 mb-2 font-bold tracking-wider">
-                    Email Address
+                    Email address
                   </label>
                   <input
                     type="email"
@@ -238,7 +238,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                       })
                     }
                     className="w-full px-4 py-3 rounded-lg bg-slate-900/50 border border-slate-700 text-white placeholder-slate-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all outline-none"
-                    placeholder="Your agency or department"
+                    placeholder="Your organization or department"
                   />
                 </div>
 
@@ -257,7 +257,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                     }
                     rows={4}
                     className="w-full px-4 py-3 rounded-lg bg-slate-900/50 border border-slate-700 text-white placeholder-slate-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all outline-none resize-none"
-                    placeholder="Describe your inquiry or requirements"
+                    placeholder="Tell us how we can help"
                   />
                 </div>
 
@@ -273,7 +273,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                   <div className="relative z-10 flex items-center justify-center gap-2">
                     <>
                       <Send size={20} />
-                      OPEN EMAIL DRAFT
+                      Open email draft
                     </>
                   </div>
                 </button>
@@ -286,7 +286,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                 <a className="text-slate-200 hover:text-blue-400 transition-colors" href="mailto:chinmay8521@gmail.com">chinmay8521@gmail.com</a>
               </div>
               <p className="max-w-sm text-sm leading-7 text-slate-500">
-                The contact form opens an email draft in your mail application. It does not send or store the message on this site.
+                This form opens a draft in your email app. The site does not send or store your message.
               </p>
             </div>
           </div>
@@ -302,7 +302,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
         >
           <div className="max-w-7xl mx-auto px-6">
             <p className="font-mono text-xs mb-2">
-              &copy; 2026 Forensiq Suite
+              &copy; 2026 Forensiq
             </p>
             <p className="text-xs text-slate-700">
               Video-based 3D reconstruction and scene visualization
