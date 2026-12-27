@@ -149,8 +149,8 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
           aria-hidden="true"
           className="mb-5 h-9 w-9 animate-spin rounded-full border-[3px] border-slate-700 border-t-blue-400"
         />
-        <h2 className="mb-2 text-xl font-semibold tracking-tight">Loading reconstruction</h2>
-        <p className="text-sm text-slate-400">Connecting to reconstruction data...</p>
+        <h2 className="mb-2 text-xl font-semibold tracking-tight">Loading your reconstruction</h2>
+        <p className="text-sm text-slate-400">Loading scene data...</p>
       </div>
     );
   }
@@ -166,9 +166,9 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
         >
           <AlertCircle size={64} className="text-red-400 mb-6" />
         </motion.div>
-        <h2 className="text-3xl font-black mb-3">Failed to Load Project</h2>
+        <h2 className="text-3xl font-black mb-3">Couldn't load this reconstruction</h2>
         <p className="text-slate-400 text-center max-w-md mb-6">
-          {error || "No frames available for this reconstruction."}
+          {error || "No frames are available for this reconstruction."}
         </p>
         <div className="mb-6 flex flex-wrap justify-center gap-3">
           <motion.button
@@ -182,7 +182,7 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
             }}
             className="px-6 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-bold transition-all shadow-lg"
           >
-            Retry Loading
+            Try again
           </motion.button>
         </div>
         <motion.button
@@ -191,7 +191,7 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
           onClick={onBack}
           className="px-6 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-bold transition-all shadow-lg"
         >
-          Back to Dashboard
+          Back to dashboard
         </motion.button>
       </div>
     );
@@ -213,14 +213,14 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
             className="p-2 bg-slate-800/50 hover:bg-slate-700/50 rounded-xl border border-slate-700/50 text-white transition-all flex items-center gap-2"
           >
             <ArrowLeft size={20} />
-            <span className="text-sm font-bold">Back</span>
+            <span className="text-sm font-bold">Back to dashboard</span>
           </motion.button>
 
           <div className="h-8 w-px bg-slate-700/50" />
 
           <div>
             <h1 className="text-lg font-black text-white" style={{ fontFamily: '"Orbitron", monospace' }}>
-              3D Reconstruction Viewer
+              3D reconstruction
             </h1>
             <p className="text-xs text-slate-400 font-mono">Job: {jobId}</p>
           </div>
@@ -231,7 +231,7 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
             active={showInfoPanel}
             onClick={() => setShowInfoPanel(!showInfoPanel)}
             icon={showInfoPanel ? <Eye size={18} /> : <EyeOff size={18} />}
-            label="Info Panel"
+            label="Info"
           />
           <ViewToggleButton
             active={showEventList}
@@ -279,7 +279,7 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
             animate={{ opacity: 1 }}
             className="absolute top-4 right-4 px-4 py-2 bg-slate-900/90 backdrop-blur-xl rounded-xl border border-slate-700/50 shadow-xl"
           >
-            <p className="text-xs text-slate-400 mb-1 font-bold">Current Frame</p>
+            <p className="text-xs text-slate-400 mb-1 font-bold">Current frame</p>
             <p className="text-2xl font-mono font-black text-blue-400">
               {currentFrame.toString().padStart(4, '0')}
             </p>
