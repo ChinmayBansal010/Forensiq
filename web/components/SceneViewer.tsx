@@ -22,9 +22,9 @@ const ScenePoints = ({ points }: { points: SceneData["points"] }) => {
       pos[index * 3] = point.xyz[0];
       pos[index * 3 + 1] = -point.xyz[1];
       pos[index * 3 + 2] = -point.xyz[2];
-      col[index * 3] = point.rgb[0] / 255;
-      col[index * 3 + 1] = point.rgb[1] / 255;
-      col[index * 3 + 2] = point.rgb[2] / 255;
+      col[index * 3] = THREE.MathUtils.clamp(point.rgb[0] / 255, 0, 1);
+      col[index * 3 + 1] = THREE.MathUtils.clamp(point.rgb[1] / 255, 0, 1);
+      col[index * 3 + 2] = THREE.MathUtils.clamp(point.rgb[2] / 255, 0, 1);
     });
 
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
@@ -34,13 +34,15 @@ const ScenePoints = ({ points }: { points: SceneData["points"] }) => {
   }, [points]);
 
   return (
-    <points geometry={geometry}>
+    <points geometry={geometry} frustumCulled>
       <pointsMaterial
-        size={0.22}
+        size={0.55}
         vertexColors
         sizeAttenuation
-        transparent
-        opacity={0.6}
+        transparent={false}
+        opacity={1}
+        depthWrite
+        toneMapped={false}
       />
     </points>
   );
