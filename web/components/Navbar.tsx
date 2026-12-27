@@ -73,16 +73,16 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
 
   return (
     <nav
-      className={`fixed top-0 z-50 w-full h-16 transition-all duration-300
+      className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-7xl h-16 rounded-2xl transition-all duration-300
         ${
           scrolled
-            ? "bg-slate-900/95 border-b border-blue-500/30 shadow-lg shadow-blue-500/10"
-            : "bg-slate-900/80 border-b border-slate-800"
+            ? "bg-slate-900/95 border border-slate-700/80 shadow-xl shadow-black/25"
+            : "bg-slate-900/90 border border-slate-700/70 shadow-lg shadow-black/20"
         }
       `}
       style={{ backdropFilter: "blur(12px)" }}
     >
-      <div className="max-w-7xl mx-auto h-full px-6 flex items-center justify-between">
+      <div className="w-full h-full px-5 sm:px-7 flex items-center justify-between">
         {/* Logo - Using Link component for more reliable routing */}
         <Link
           to="/"
@@ -100,7 +100,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
 
           <div className="pointer-events-none">
             <span
-              className="text-xl font-black bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-violet-400 block select-none"
+              className="text-xl font-black text-blue-400 block select-none"
               style={{ fontFamily: '"Orbitron", monospace' }}
             >
               FORENSIQ
@@ -222,10 +222,10 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
       {/* Mobile Menu */}
       {mobileMenuOpen && (
         <div
-          className="lg:hidden absolute top-16 left-0 right-0 border-b border-slate-800 shadow-xl"
+          className="lg:hidden absolute top-full left-0 right-0 mt-2 rounded-xl border border-slate-700 shadow-xl overflow-hidden"
           style={{
             background:
-              "linear-gradient(180deg, rgba(15, 23, 42, 0.98) 0%, rgba(30, 41, 59, 0.95) 100%)",
+              "rgba(15, 23, 42, 0.98)",
             backdropFilter: "blur(12px)",
           }}
         >
