@@ -290,43 +290,14 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
               </form>
             </div>
 
-            {/* Contact Info */}
-            <div className="space-y-6">
-              <ContactInfoCard
-                icon={Mail}
-                title="Email Support"
-                info="chinmay8521@gmail.com"
-                subtitle="Email contact"
-              />
-
-              <div
-                className="p-7 rounded-xl"
-                style={{
-                  background: "rgba(15, 23, 42, 0.72)",
-                  border: "1px solid rgba(100, 116, 139, 0.22)",
-                }}
-              >
-                <div className="flex items-start gap-3">
-                  <div
-                    className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-                    style={{
-                      background: "rgba(37, 99, 235, 0.12)",
-                    }}
-                  >
-                    <Lock className="text-blue-400" size={20} />
-                  </div>
-                  <div>
-                    <h4 className="text-white font-bold mb-1">
-                      About this project
-                    </h4>
-                    <p className="text-slate-400 text-sm leading-relaxed">
-                      Forensiq is a reconstruction and visualization project.
-                      The contact form opens your email application with the
-                      details you entered; it does not submit data to a server.
-                    </p>
-                  </div>
-                </div>
+            <div className="space-y-5 pt-2">
+              <div className="border-t border-slate-700 pt-5">
+                <p className="text-xs uppercase tracking-wider text-slate-500 mb-2">Email</p>
+                <a className="text-slate-200 hover:text-blue-400 transition-colors" href="mailto:chinmay8521@gmail.com">chinmay8521@gmail.com</a>
               </div>
+              <p className="max-w-sm text-sm leading-7 text-slate-500">
+                The contact form opens an email draft in your mail application. It does not send or store the message on this site.
+              </p>
             </div>
           </div>
         </div>
