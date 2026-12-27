@@ -13,7 +13,7 @@ interface ProjectViewerProps {
   onDepthClick: () => void;
 }
 
-const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+const API_BASE = (import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000").replace(/\\/$/, "");
 
 const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthClick }) => {
   // Data State
@@ -47,7 +47,7 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
         setSelectedTrajectoryId(null);
 
         const controller = new AbortController();
-        const timeoutId = window.setTimeout(() => controller.abort(), 60000);
+        const timeoutId = window.setTimeout(() => controller.abort(), 15000);
 
         try {
           const res = await fetch(`${API_BASE}/results/${jobId}`, {
@@ -122,7 +122,7 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
   // Loading UI
   if (loading) {
     return (
-      <div className="w-full h-full bg-gradient-to-br from-slate-950 via-blue-950 to-slate-950 flex flex-col items-center justify-center text-white">
+      <div className="w-full h-full min-h-screen bg-slate-950 flex flex-col items-center justify-center text-white">
         <motion.div
           animate={{ rotate: 360 }}
           transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
@@ -130,7 +130,7 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
           <Loader2 className="w-16 h-16 text-blue-400 mb-4" />
         </motion.div>
         <h2 className="text-2xl font-bold mb-2">Loading Reconstruction</h2>
-        <p className="text-slate-400 text-sm">Please wait...</p>
+        <p className="text-slate-400 text-sm">Connecting to reconstruction data...</p>
       </div>
     );
   }
@@ -138,7 +138,7 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
   // Error UI
   if (error || !sceneData || totalFrames === 0) {
     return (
-      <div className="w-full h-full bg-gradient-to-br from-slate-950 via-red-950 to-slate-950 flex flex-col items-center justify-center text-white p-8">
+      <div className="w-full h-full min-h-screen bg-slate-950 flex flex-col items-center justify-center text-white p-8">
         <motion.div
           initial={{ scale: 0 }}
           animate={{ scale: 1 }}
