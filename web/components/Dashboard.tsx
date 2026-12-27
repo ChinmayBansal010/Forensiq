@@ -283,7 +283,7 @@ const Dashboard: React.FC = () => {
               whileTap={{ scale: 0.99 }}
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
-              className="group inline-flex items-center rounded-md border border-[#3b82f6]/50 bg-[#2563eb] px-6 py-3 text-sm font-semibold tracking-wide text-white transition-colors hover:bg-[#3b82f6] disabled:opacity-50 disabled:cursor-not-allowed"
+              className="dashboard-primary-action group inline-flex items-center rounded-md border px-6 py-3 text-sm font-semibold tracking-wide text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <div className="relative flex items-center gap-3">
                 {uploading ? (
@@ -449,7 +449,7 @@ const Dashboard: React.FC = () => {
                 <input
                   type="text"
                   placeholder="Search operations by filename..."
-                  className="w-full rounded-md border border-[#263b5d] bg-[#101a2d]/72 py-3 pl-11 pr-4 text-sm text-slate-100 placeholder:text-[#a9b8d2] focus:border-[#60a5fa] focus:outline-none transition-colors"
+                  className="dashboard-search-input w-full rounded-md border py-3 pl-11 pr-4 text-sm transition-colors focus:outline-none"
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
