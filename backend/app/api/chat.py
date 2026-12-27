@@ -3,7 +3,7 @@ from typing import Literal
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, constr
+from pydantic import BaseModel, Field, constr, validator
 
 from app.core.auth import verify_firebase_app_check, verify_firebase_token
 from app.core.logger import get_logger
@@ -29,7 +29,13 @@ class ChatMessage(BaseModel):
 
 class ChatRequest(BaseModel):
     message: ShortText
-    history: list[ChatMessage] = Field(default_factory=list, max_items=MAX_HISTORY_MESSAGES)
+    history: list[ChatMessage] = Field(default_factory=list)
+
+    @validator("history")
+    def limit_history(cls, history):
+        if len(history) > MAX_HISTORY_MESSAGES:
+            raise ValueError("Only the six most recent chat messages can be sent.")
+        return history
 
 
 SYSTEM_PROMPT = """You are the Forensiq assistant. Help users understand the Forensiq video-to-3D reconstruction project and its interface.
