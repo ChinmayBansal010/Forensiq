@@ -149,6 +149,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onSign out }) => {
                 <button
                   onClick={onSign out}
                   title="Sign out"
+                  aria-label="Sign out"
                   className="p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-900/20 transition-all"
                 >
                   <LogOut size={18} />
