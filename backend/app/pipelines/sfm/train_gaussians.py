@@ -294,8 +294,8 @@ def train_gaussian_splats(
 
     max_points = int(os.getenv("GSPLAT_MAX_INITIAL_GAUSSIANS", "50000"))
     max_gaussians = int(os.getenv("GSPLAT_MAX_GAUSSIANS", "120000"))
-    max_steps = int(os.getenv("GSPLAT_MAX_STEPS", "7000"))
-    max_image_size = int(os.getenv("GSPLAT_MAX_IMAGE_SIZE", "960"))
+    max_steps = int(os.getenv("GSPLAT_MAX_STEPS", "6000"))
+    max_image_size = int(os.getenv("GSPLAT_MAX_IMAGE_SIZE", "896"))
     if max_steps < 1:
         raise ValueError("GSPLAT_MAX_STEPS must be greater than zero.")
     if max_image_size < 64:
@@ -320,17 +320,51 @@ def train_gaussian_splats(
         viewmat[:3, :3] = rotation
         viewmat[:3, 3] = np.asarray(image.tvec, dtype=np.float32)
 
+        target, intrinsics = _load_training_image(
+            image_path,
+            camera,
+            max_image_size,
+            torch.device("cpu"),
+        )
+
         training_views.append(
             {
                 "path": image_path,
                 "camera": camera,
                 "viewmat": torch.from_numpy(viewmat).to(device).unsqueeze(0),
+                "target": target,
+                "intrinsics": intrinsics,
             }
         )
 
     if len(training_views) < 2:
         raise RuntimeError(
             "At least two registered COLMAP images must be available for training."
+        )
+
+    image_cache_bytes = sum(
+        view["target"].numel() * view["target"].element_size()
+        + view["intrinsics"].numel() * view["intrinsics"].element_size()
+        for view in training_views
+    )
+    free_memory, _ = torch.cuda.mem_get_info(device)
+    cache_images_on_gpu = image_cache_bytes <= free_memory * 0.5
+
+    if cache_images_on_gpu:
+        for view in training_views:
+            view["target"] = view["target"].to(device)
+            view["intrinsics"] = view["intrinsics"].to(device)
+        logger.info(
+            "Cached {} preprocessed training images on GPU ({:.2f} GB)",
+            len(training_views),
+            image_cache_bytes / (1024 ** 3),
+        )
+    else:
+        logger.info(
+            "Cached {} preprocessed training images in CPU memory ({:.2f} GB); "
+            "transferring selected images per iteration",
+            len(training_views),
+            image_cache_bytes / (1024 ** 3),
         )
 
     params = torch.nn.ParameterDict(
@@ -401,12 +435,11 @@ def train_gaussian_splats(
     last_loss = None
     for step in range(max_steps):
         view = random.choice(training_views)
-        target, intrinsics = _load_training_image(
-            view["path"],
-            view["camera"],
-            max_image_size,
-            device,
-        )
+        target = view["target"]
+        intrinsics = view["intrinsics"]
+        if target.device != device:
+            target = target.to(device, non_blocking=True)
+            intrinsics = intrinsics.to(device, non_blocking=True)
 
         rendered, _, info = rasterization(
             means=params["means"],
