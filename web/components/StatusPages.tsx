@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Activity, ArrowLeft, ArrowRight, BadgeCheck, CircleAlert, Compass, Fingerprint, KeyRound, LockKeyhole, Radar, RefreshCw, ScanLine, ShieldCheck, ShieldX, WifiOff } from "lucide-react";
+import { Activity, ArrowLeft, ArrowRight, BadgeCheck, CircleAlert, Compass, Fingerprint, LockKeyhole, Radar, RefreshCw, ScanLine, ShieldX, WifiOff } from "lucide-react";
 
 type ErrorPageProps = { title?: string; message?: string; onRetry?: () => void };
 
