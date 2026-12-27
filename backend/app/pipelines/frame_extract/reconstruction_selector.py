@@ -1,4 +1,5 @@
 import shutil
+import time
 from pathlib import Path
 
 import cv2
@@ -11,7 +12,7 @@ logger = get_logger()
 def select_reconstruction_frames(
     image_dir: Path,
     output_dir: Path,
-    source_fps: float = 30.0,
+    source_fps: float = 2.0,
     target_fps: float = 2.0,
     max_frames: int = 1200,
     blur_threshold: float = 60.0,
@@ -23,6 +24,7 @@ def select_reconstruction_frames(
     if max_frames < 20:
         raise ValueError("max_frames must be at least 20")
 
+    started_at = time.perf_counter()
     image_paths = sorted(
         path for path in image_dir.glob("*.jpg")
         if path.is_file()
@@ -41,20 +43,23 @@ def select_reconstruction_frames(
     sampled_paths = image_paths[::frame_step][:max_frames]
     selected_paths = []
 
-    for image_path in sampled_paths:
+    for index, image_path in enumerate(sampled_paths, start=1):
         frame = cv2.imread(str(image_path), cv2.IMREAD_GRAYSCALE)
         if frame is None:
-            logger.warning("Skipping unreadable reconstruction frame: %s", image_path.name)
             continue
 
         sharpness = cv2.Laplacian(frame, cv2.CV_64F).var()
         if sharpness >= blur_threshold:
             selected_paths.append(image_path)
 
+        if index % 100 == 0:
+            logger.info("Checked sharpness for {}/{} frames", index, len(sampled_paths))
+
     minimum_sharp_frames = max(20, int(len(sampled_paths) * 0.7))
     if len(selected_paths) < minimum_sharp_frames:
         logger.warning(
-            "Only %s of %s sampled frames passed blur filtering; using sampled frames to preserve coverage",
+            "Only {} of {} sampled frames passed blur filtering; "
+            "using sampled frames to preserve coverage",
             len(selected_paths),
             len(sampled_paths),
         )
@@ -71,13 +76,15 @@ def select_reconstruction_frames(
     for source_path in selected_paths:
         shutil.copy2(source_path, output_dir / source_path.name)
 
+    elapsed = time.perf_counter() - started_at
     logger.info(
-        "Selected %s reconstruction frames from %s extracted frames "
-        "(%.2f FPS target, every %s source frames)",
+        "Selected {} reconstruction frames from {} extracted frames "
+        "({:.2f} FPS target, every {} source frames) in {:.2f} seconds",
         len(selected_paths),
         len(image_paths),
         target_fps,
         frame_step,
+        elapsed,
     )
 
     return output_dir
