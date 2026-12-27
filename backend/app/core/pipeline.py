@@ -1,4 +1,6 @@
 import json
+import time
+
 from app.core.config import DATA_ROOT
 from app.core.job_manager import update_status
 from app.pipelines.frame_extract.extract import extract_frames
@@ -14,6 +16,9 @@ from app.core.job_state import update_job_state, update_stage
 
 logger = get_logger()
 
+RECONSTRUCTION_FPS = 2.0
+MAX_RECONSTRUCTION_FRAMES = 1200
+
 
 def run_pipeline(job_id: str, uid: str):
     try:
@@ -27,26 +32,43 @@ def run_pipeline(job_id: str, uid: str):
         reconstruction_frames_dir = job_dir / "recon" / "colmap_images"
 
         update_stage(job_id, "EXTRACT_FRAMES", uid)
-        logger.info("Starting frame extraction for job %s", job_id)
+        logger.info("Starting frame processing for job {}", job_id)
 
-        normalize_video(input_video, safe_video)
-        extract_frames(
+        stage_started_at = time.perf_counter()
+        normalize_video(input_video, safe_video, fps=RECONSTRUCTION_FPS)
+        logger.info(
+            "Video normalization stage completed in {:.2f} seconds",
+            time.perf_counter() - stage_started_at,
+        )
+
+        stage_started_at = time.perf_counter()
+        extracted_count = extract_frames(
             video_path=safe_video,
             output_dir=frames_dir,
             max_frames=None,
         )
+        logger.info(
+            "Frame extraction stage completed: {} frames in {:.2f} seconds",
+            extracted_count,
+            time.perf_counter() - stage_started_at,
+        )
 
-        logger.info("Preparing optimized COLMAP frame set for job %s", job_id)
+        logger.info("Preparing optimized COLMAP frame set for job {}", job_id)
+        stage_started_at = time.perf_counter()
         select_reconstruction_frames(
             image_dir=frames_dir,
             output_dir=reconstruction_frames_dir,
-            source_fps=30.0,
-            target_fps=2.0,
-            max_frames=1200,
+            source_fps=RECONSTRUCTION_FPS,
+            target_fps=RECONSTRUCTION_FPS,
+            max_frames=MAX_RECONSTRUCTION_FRAMES,
             blur_threshold=60.0,
         )
+        logger.info(
+            "Reconstruction frame selection completed in {:.2f} seconds",
+            time.perf_counter() - stage_started_at,
+        )
 
-        logger.info("Starting SfM for job %s", job_id)
+        logger.info("Starting SfM for job {}", job_id)
         update_stage(job_id, "SFM", uid)
 
         best_model_dir = run_colmap_sfm(
@@ -86,7 +108,7 @@ def run_pipeline(job_id: str, uid: str):
             )
         except Exception:
             logger.exception(
-                "Gaussian Splatting failed for job %s; continuing with COLMAP results",
+                "Gaussian Splatting failed for job {}; continuing with COLMAP results",
                 job_id,
             )
 
