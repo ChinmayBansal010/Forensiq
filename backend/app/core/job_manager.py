@@ -121,7 +121,9 @@ def update_status(job_id: str, status: str, error: str = None):
 def delete_job_files(job_id: str) -> None:
     normalized_id = normalize_job_id(job_id)
     job_dir = JOBS_DIR / normalized_id
+
+    mark_job_deleted(normalized_id)
     if job_dir.exists():
         shutil.rmtree(job_dir)
-    mark_job_deleted(normalized_id)
+
     logger.info("Deleted local files for job {}", normalized_id)
