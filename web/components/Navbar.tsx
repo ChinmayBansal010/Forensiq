@@ -133,14 +133,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
                 Dashboard
               </NavLink>
 
-              <NavLink
-                onClick={() => scrollToSection("contact")}
-                active={false}
-              >
-                Support
-              </NavLink>
-
-              <div className="w-px h-6 bg-slate-700 mx-2" />
+<div className="w-px h-6 bg-slate-700 mx-2" />
 
               <div className="flex items-center gap-3 pl-2">
                 <div
@@ -232,11 +225,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
                 >
                   Dashboard
                 </MobileNavLink>
-                <MobileNavLink onClick={() => scrollToSection("contact")}>
-                  Support
-                </MobileNavLink>
-
-                <div className="h-px bg-slate-800 my-3" />
+<div className="h-px bg-slate-800 my-3" />
 
                 <button
                   onClick={() => {
