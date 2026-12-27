@@ -133,6 +133,7 @@ def densify_points(
                 "rgb": base_rgb,
                 "track_len": max(1, base_track - 1),
                 "error": base_error,
+                "synthetic": True,
             })
 
         if len(dense) >= max_total:
