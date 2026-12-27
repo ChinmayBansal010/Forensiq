@@ -59,7 +59,7 @@ def delete_job(
     enforce_rate_limit(uid, "job-delete", maximum=20, window_seconds=60 * 60)
     job = load_owned_job(job_id, uid)
 
-    if job.status in {"PENDING", "RUNNING"}:
+    if job.status in {"PENDING", "RUNNING", "PROCESSING"}:
         raise HTTPException(
             status_code=409,
             detail="Wait until processing finishes before deleting this reconstruction.",
