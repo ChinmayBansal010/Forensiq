@@ -109,28 +109,6 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
   return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center px-6 py-12 relative overflow-hidden">
       
-      {/* Animated Background */}
-      <div className="absolute inset-0 overflow-hidden">
-        <motion.div
-          className="absolute top-1/4 -left-20 w-80 h-80 bg-blue-500/5 rounded-full blur-3xl"
-          animate={{
-            x: [0, 100, 0],
-            y: [0, 50, 0],
-            scale: [1, 1.2, 1],
-          }}
-          transition={{ duration: 20, repeat: Infinity, ease: "easeInOut" }}
-        />
-        <motion.div
-          className="absolute bottom-1/4 -right-20 w-80 h-80 bg-slate-500/5 rounded-full blur-3xl"
-          animate={{
-            x: [0, -100, 0],
-            y: [0, -50, 0],
-            scale: [1, 1.3, 1],
-          }}
-          transition={{ duration: 25, repeat: Infinity, ease: "easeInOut" }}
-        />
-      </div>
-
       <div className="w-full max-w-4xl relative z-10">
 
         {/* Header */}
