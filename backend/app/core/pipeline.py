@@ -86,6 +86,12 @@ def run_pipeline(job_id: str, uid: str):
 
         update_stage(job_id, "GAUSSIAN_SPLATTING", uid)
         gaussian_path = job_dir / "results" / "gaussian" / "point_cloud.ply"
+        gaussian_started_at = time.perf_counter()
+        logger.info(
+            "Gaussian Splatting training starting for job {} using COLMAP model {}",
+            job_id,
+            best_model_dir,
+        )
         try:
             from app.pipelines.sfm.train_gaussians import train_gaussian_splats
 
@@ -94,6 +100,11 @@ def run_pipeline(job_id: str, uid: str):
                 image_dir=reconstruction_frames_dir,
                 output_path=gaussian_path,
             )
+            if not gaussian_path.is_file() or gaussian_path.stat().st_size == 0:
+                raise RuntimeError(
+                    "Gaussian training returned without creating a non-empty PLY file"
+                )
+
             with open(scene_path, "r", encoding="utf-8") as file:
                 scene = json.load(file)
             scene.setdefault("assets", {})["gaussian_splats"] = (
@@ -102,14 +113,17 @@ def run_pipeline(job_id: str, uid: str):
             with open(scene_path, "w", encoding="utf-8") as file:
                 json.dump(scene, file, indent=2)
             logger.info(
-                "Gaussian Splatting completed for job {}: {}",
+                "Gaussian Splatting completed for job {} in {:.2f} seconds: {}",
                 job_id,
+                time.perf_counter() - gaussian_started_at,
                 gaussian_result,
             )
         except Exception:
             logger.exception(
-                "Gaussian Splatting failed for job {}; continuing with COLMAP results",
+                "Gaussian Splatting failed for job {} after {:.2f} seconds; "
+                "continuing with COLMAP results",
                 job_id,
+                time.perf_counter() - gaussian_started_at,
             )
 
         update_stage(job_id, "DETECTION", uid)
