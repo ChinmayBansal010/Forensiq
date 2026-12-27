@@ -1,118 +1,28 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Mail, Lock, Eye, EyeOff, ArrowRight, Loader2, Shield, Fingerprint, Scan } from "lucide-react";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { auth } from "../firebase";
-import {
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-} from "firebase/auth";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
 
 const Auth: React.FC = () => {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Sync mode with URL
   useEffect(() => {
-    const mode = params.get("mode");
-    setIsLogin(mode !== "signup");
+    setIsLogin(params.get("mode") !== "signup");
   }, [params]);
 
-  // Animated background grid
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const resize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    };
-    resize();
-    window.addEventListener('resize', resize);
-
-    let animationFrame: number;
-    let offset = 0;
-    let particles: Array<{ x: number; y: number; vx: number; vy: number; alpha: number }> = [];
-
-    // Initialize particles
-    for (let i = 0; i < 50; i++) {
-      particles.push({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
-        vx: (Math.random() - 0.5) * 0.5,
-        vy: (Math.random() - 0.5) * 0.5,
-        alpha: Math.random() * 0.5 + 0.2
-      });
-    }
-
-    const draw = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      
-      // Grid
-      const gridSize = 60;
-      offset += 0.3;
-      
-      ctx.strokeStyle = 'rgba(59, 130, 246, 0.1)';
-      ctx.lineWidth = 1;
-      
-      for (let i = 0; i < canvas.height; i += gridSize) {
-        const y = i + (offset % gridSize);
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(canvas.width, y);
-        ctx.stroke();
-      }
-      
-      for (let i = 0; i < canvas.width; i += gridSize) {
-        ctx.beginPath();
-        ctx.moveTo(i, 0);
-        ctx.lineTo(i, canvas.height);
-        ctx.stroke();
-      }
-
-      // Floating particles
-      particles.forEach(p => {
-        p.x += p.vx;
-        p.y += p.vy;
-
-        if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
-        if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(59, 130, 246, ${p.alpha})`;
-        ctx.fill();
-      });
-      
-      animationFrame = requestAnimationFrame(draw);
-    };
-    
-    draw();
-
-    return () => {
-      window.removeEventListener('resize', resize);
-      cancelAnimationFrame(animationFrame);
-    };
-  }, []);
-
-  const passwordWeak = password.length > 0 && password.length < 6;
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     setError(null);
 
-    if (!email || !password) {
+    if (!email.trim() || !password) {
       setError("Email and password are required.");
       return;
     }
@@ -123,7 +33,6 @@ const Auth: React.FC = () => {
     }
 
     setLoading(true);
-
     try {
       if (isLogin) {
         await signInWithEmailAndPassword(auth, email.trim(), password);
@@ -133,297 +42,69 @@ const Auth: React.FC = () => {
         navigate("/auth?mode=login");
       }
     } catch (err: any) {
-      if (err.code === "auth/invalid-email") {
-        setError("Invalid email address.");
-      } else if (err.code === "auth/user-not-found") {
-        setError("No account found with this email.");
-      } else if (err.code === "auth/wrong-password") {
-        setError("Incorrect password.");
-      } else if (err.code === "auth/email-already-in-use") {
-        setError("Email already registered.");
-      } else {
-        setError("Authentication failed. Try again.");
-      }
+      if (err.code === "auth/invalid-email") setError("Invalid email address.");
+      else if (err.code === "auth/user-not-found") setError("No account found with this email.");
+      else if (err.code === "auth/wrong-password" || err.code === "auth/invalid-credential") setError("Incorrect email or password.");
+      else if (err.code === "auth/email-already-in-use") setError("Email already registered.");
+      else setError("Authentication failed. Try again.");
     } finally {
       setLoading(false);
     }
   };
 
+  const fieldClass = "w-full rounded-md border border-slate-700 bg-[#11151b] px-4 py-3 text-sm text-slate-100 placeholder:text-slate-600 outline-none transition-colors focus:border-slate-400";
+
   return (
-    <div className="min-h-screen relative overflow-hidden bg-[#0a0e1a]">
-      {/* Animated Background */}
-      <canvas 
-        ref={canvasRef} 
-        className="absolute inset-0 opacity-30"
-      />
+    <main className="min-h-screen bg-[#0b0d10] px-5 pb-16 pt-28 text-slate-100">
+      <div className="mx-auto grid min-h-[calc(100vh-11rem)] max-w-5xl items-center gap-14 md:grid-cols-[1fr_420px]">
+        <section className="hidden md:block">
+          <p className="mb-5 text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Forensiq / Workspace access</p>
+          <h1 className="max-w-xl text-5xl font-semibold leading-tight tracking-tight text-white">Video to 3D reconstruction, in one workspace.</h1>
+          <p className="mt-6 max-w-lg text-base leading-7 text-slate-400">Sign in to manage reconstruction jobs, review generated scenes, and inspect depth-based outputs.</p>
+          <div className="mt-10 border-t border-slate-800 pt-5 text-sm text-slate-500">COLMAP · Gaussian Splatting · Depth Anything V2</div>
+        </section>
 
-      {/* Gradient Orbs */}
-      <div className="absolute top-1/4 right-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-[100px] animate-pulse" />
-      <div className="absolute bottom-1/4 left-1/4 w-96 h-96 bg-violet-500/10 rounded-full blur-[100px] animate-pulse" style={{ animationDelay: '1s' }} />
-
-      {/* Scanline Effect */}
-      <div 
-        className="absolute inset-0 pointer-events-none opacity-[0.02]"
-        style={{
-          background: 'repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(59, 130, 246, 0.3) 2px, rgba(59, 130, 246, 0.3) 4px)',
-          animation: 'scanline 8s linear infinite'
-        }}
-      />
-
-      {/* Content */}
-      <div className="relative z-10 min-h-screen pt-20 flex items-center justify-center px-4">
-        <div className="w-full max-w-md">
-          
-          {/* Security Badge */}
-          <div className="flex justify-center mb-8">
-            <div 
-              className="inline-flex items-center gap-3 px-6 py-3 rounded-2xl relative overflow-hidden group"
-              style={{
-                background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%)',
-                border: '1px solid rgba(59, 130, 246, 0.3)',
-                boxShadow: '0 0 30px rgba(59, 130, 246, 0.2)'
-              }}
-            >
-              <Shield className="text-blue-400" size={20} />
-              <span className="text-blue-300 text-sm font-bold uppercase tracking-wider" style={{ fontFamily: '"Orbitron", monospace' }}>
-                Secure Access Portal
-              </span>
-              <div 
-                className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                style={{
-                  background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.15) 0%, rgba(139, 92, 246, 0.15) 100%)'
-                }}
-              />
-            </div>
+        <section className="w-full rounded-lg border border-slate-800 bg-[#101419] p-7 sm:p-9">
+          <div className="mb-8">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{isLogin ? "Account access" : "New account"}</p>
+            <h2 className="text-2xl font-semibold tracking-tight text-white">{isLogin ? "Sign in" : "Create your account"}</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-400">{isLogin ? "Enter your account details to continue." : "Create an account to access the Forensiq workspace."}</p>
           </div>
 
-          {/* Main Card */}
-          <div 
-            className="relative overflow-hidden rounded-3xl p-8 backdrop-blur-xl"
-            style={{
-              background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.8) 0%, rgba(30, 41, 59, 0.6) 100%)',
-              border: '1px solid rgba(59, 130, 246, 0.2)',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(59, 130, 246, 0.1) inset'
-            }}
-          >
-            {/* Animated border glow */}
-            <div 
-              className="absolute inset-0 opacity-50"
-              style={{
-                background: 'linear-gradient(135deg, transparent 0%, rgba(59, 130, 246, 0.1) 50%, transparent 100%)',
-                animation: 'border-glow 3s ease-in-out infinite'
-              }}
-            />
-
-            {/* Header */}
-            <div className="relative z-10 text-center mb-8">
-              <div className="flex items-center justify-center mb-4">
-                <div 
-                  className="w-16 h-16 rounded-2xl flex items-center justify-center relative overflow-hidden"
-                  style={{
-                    background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(139, 92, 246, 0.2) 100%)',
-                    boxShadow: '0 0 30px rgba(59, 130, 246, 0.4)'
-                  }}
-                >
-                  <Fingerprint className="text-blue-400" size={32} />
-                  <div className="absolute inset-0 bg-blue-500/10 blur-xl" />
-                </div>
-              </div>
-
-              <h2 className="text-3xl font-black text-white mb-2" style={{ fontFamily: '"Orbitron", monospace' }}>
-                {isLogin ? "ACCESS SYSTEM" : "REGISTER"}
-              </h2>
-
-              <p className="text-slate-400 text-sm">
-                {isLogin
-                  ? "Authorized personnel verification required"
-                  : "Create secure credentials for forensic access"}
-              </p>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div>
+              <label htmlFor="auth-email" className="mb-2 block text-sm font-medium text-slate-300">Email address</label>
+              <input id="auth-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" className={fieldClass} />
             </div>
 
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="space-y-5 relative z-10">
-              {/* Email Field */}
-              <div>
-                <label className="block text-xs uppercase text-blue-400 mb-2 font-bold tracking-wider" style={{ fontFamily: '"Rajdhani", sans-serif' }}>
-                  Email Address
-                </label>
-                <div className="relative group">
-                  <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-violet-500/20 rounded-xl blur opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                  <div 
-                    className="relative flex items-center rounded-xl overflow-hidden"
-                    style={{
-                      background: 'rgba(15, 23, 42, 0.6)',
-                      border: '1px solid rgba(59, 130, 246, 0.3)'
-                    }}
-                  >
-                    <div className="pl-4 text-blue-400">
-                      <Mail size={18} />
-                    </div>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full bg-transparent border-none py-3.5 px-3 text-white placeholder-slate-500 focus:outline-none font-mono text-sm"
-                      placeholder="agent@forensics.gov"
-                      style={{ caretColor: '#3b82f6' }}
-                    />
-                  </div>
-                </div>
+            <div>
+              <label htmlFor="auth-password" className="mb-2 block text-sm font-medium text-slate-300">Password</label>
+              <div className="relative">
+                <input id="auth-password" type={showPassword ? "text" : "password"} autoComplete={isLogin ? "current-password" : "new-password"} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" className={fieldClass + " pr-12"} />
+                <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute inset-y-0 right-0 flex items-center px-4 text-slate-500 transition-colors hover:text-slate-200">
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
-
-              {/* Password Field */}
-              <div>
-                <label className="block text-xs uppercase text-blue-400 mb-2 font-bold tracking-wider" style={{ fontFamily: '"Rajdhani", sans-serif' }}>
-                  Security Passphrase
-                </label>
-                <div className="relative group">
-                  <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-violet-500/20 rounded-xl blur opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                  <div 
-                    className={`relative flex items-center rounded-xl overflow-hidden transition-all
-                      ${passwordWeak ? 'border-red-500/50' : ''}
-                    `}
-                    style={{
-                      background: 'rgba(15, 23, 42, 0.6)',
-                      border: passwordWeak ? '1px solid rgba(239, 68, 68, 0.5)' : '1px solid rgba(59, 130, 246, 0.3)'
-                    }}
-                  >
-                    <div className="pl-4 text-blue-400">
-                      <Lock size={18} />
-                    </div>
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-transparent border-none py-3.5 px-3 text-white placeholder-slate-500 focus:outline-none font-mono text-sm"
-                      placeholder="••••••••••••"
-                      style={{ caretColor: '#3b82f6' }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((s) => !s)}
-                      className="pr-4 text-slate-400 hover:text-blue-400 transition-colors"
-                    >
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                </div>
-
-                {!isLogin && passwordWeak && (
-                  <div className="mt-2 flex items-center gap-2 text-xs text-red-400">
-                    <div className="w-1 h-1 bg-red-400 rounded-full" />
-                    <span>Minimum 6 characters required</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Error Message */}
-              {error && (
-                <div 
-                  className="p-4 rounded-xl flex items-start gap-3 animate-shake"
-                  style={{
-                    background: 'linear-gradient(135deg, rgba(220, 38, 38, 0.15) 0%, rgba(185, 28, 28, 0.1) 100%)',
-                    border: '1px solid rgba(239, 68, 68, 0.3)',
-                    boxShadow: '0 0 20px rgba(239, 68, 68, 0.2)'
-                  }}
-                >
-                  <div className="mt-0.5 text-red-400">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                      <path d="M8 0C3.6 0 0 3.6 0 8s3.6 8 8 8 8-3.6 8-8-3.6-8-8-8zm1 13H7v-2h2v2zm0-3H7V4h2v6z"/>
-                    </svg>
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-red-300 text-sm font-medium">{error}</p>
-                  </div>
-                </div>
-              )}
-
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={loading}
-                className="group relative w-full py-4 rounded-xl font-bold text-white overflow-hidden transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
-                style={{
-                  background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-                  boxShadow: '0 10px 40px rgba(59, 130, 246, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2)',
-                  fontFamily: '"Rajdhani", sans-serif',
-                  fontSize: '16px',
-                  letterSpacing: '0.05em'
-                }}
-              >
-                <div className="absolute inset-0 bg-gradient-to-r from-blue-400 to-violet-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                
-                {loading ? (
-                  <div className="relative z-10 flex items-center justify-center gap-3">
-                    <Loader2 className="animate-spin" size={20} />
-                    <span>AUTHENTICATING...</span>
-                  </div>
-                ) : (
-                  <div className="relative z-10 flex items-center justify-center gap-3">
-                    <Scan size={20} />
-                    <span>{isLogin ? "VERIFY CREDENTIALS" : "CREATE ACCOUNT"}</span>
-                    <ArrowRight size={20} />
-                  </div>
-                )}
-              </button>
-            </form>
-
-            {/* Toggle Mode */}
-            <div className="relative z-10 mt-8 text-center">
-              <div className="flex items-center justify-center gap-3 mb-3">
-                <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-600 to-transparent" />
-                <span className="text-xs text-slate-500 uppercase tracking-wider">or</span>
-                <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-600 to-transparent" />
-              </div>
-              
-              <button
-                type="button"
-                onClick={() =>
-                  navigate(isLogin ? "/auth?mode=signup" : "/auth?mode=login")
-                }
-                className="text-sm text-slate-400 hover:text-blue-400 transition-colors font-medium"
-              >
-                {isLogin
-                  ? "Don't have clearance? Request access →"
-                  : "Already registered? Sign in →"}
-              </button>
+              {!isLogin && password.length > 0 && password.length < 6 && <p className="mt-2 text-xs text-amber-400">Use at least 6 characters.</p>}
             </div>
 
-            {/* Security Notice */}
-            <div className="relative z-10 mt-6 p-3 rounded-lg" style={{ background: 'rgba(59, 130, 246, 0.05)', border: '1px solid rgba(59, 130, 246, 0.1)' }}>
-              <p className="text-xs text-center text-slate-500 leading-relaxed">
-                <span className="text-blue-400 font-mono">🔒</span> End-to-end encrypted • Zero-knowledge authentication
-              </p>
-            </div>
+            {error && <p role="alert" className="rounded-md border border-red-900/70 bg-red-950/30 px-4 py-3 text-sm text-red-300">{error}</p>}
+
+            <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-md bg-slate-200 px-4 py-3 text-sm font-semibold text-slate-950 transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-60">
+              {loading && <Loader2 size={17} className="animate-spin" />}
+              {loading ? "Please wait..." : isLogin ? "Sign in" : "Create account"}
+            </button>
+          </form>
+
+          <div className="mt-7 border-t border-slate-800 pt-6 text-center text-sm text-slate-400">
+            {isLogin ? "Don't have an account?" : "Already have an account?"}
+            <button type="button" onClick={() => navigate(isLogin ? "/auth?mode=signup" : "/auth?mode=login")} className="ml-2 font-medium text-slate-200 underline decoration-slate-600 underline-offset-4 hover:text-white">
+              {isLogin ? "Create account" : "Sign in"}
+            </button>
           </div>
-        </div>
+        </section>
       </div>
-
-      {/* Custom Animations */}
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap');
-        
-        @keyframes scanline {
-          0% { transform: translateY(-100%); }
-          100% { transform: translateY(100%); }
-        }
-        
-        @keyframes border-glow {
-          0%, 100% { transform: translateX(-100%); }
-          50% { transform: translateX(100%); }
-        }
-        
-        @keyframes shake {
-          0%, 100% { transform: translateX(0); }
-          25% { transform: translateX(-5px); }
-          75% { transform: translateX(5px); }
-        }
-        
-        .animate-shake {
-          animation: shake 0.4s ease-in-out;
-        }
-      `}</style>
-    </div>
+    </main>
   );
 };
 
