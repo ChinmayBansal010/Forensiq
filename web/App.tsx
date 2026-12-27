@@ -5,7 +5,6 @@ import {
   Navigate,
   useParams,
   useNavigate,
-  useLocation,
 } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
@@ -29,7 +28,7 @@ const ProtectedRoute = ({ children }: { children: React.ReactElement }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0f172a] flex items-center justify-center text-white">
+      <div className="min-h-screen bg-[#080f1b] flex items-center justify-center text-white">
         Checking authentication…
       </div>
     );
@@ -100,13 +99,12 @@ const DepthPage = () => {
 const App: React.FC = () => {
   const [user] = useAuthState(auth);
   const navigate = useNavigate();
-  const location = useLocation();
 
   // Determine if chatbot should be shown
   const showChatbot = true; // Always show chatbot on all pages
 
   return (
-    <div className="bg-[#0f172a] text-white min-h-screen font-sans selection:bg-blue-500/30">
+    <div className="bg-[#080f1b] text-white min-h-screen font-sans selection:bg-blue-500/30">
 
       {/* Navbar hidden only in immersive viewer */}
       <Routes>
