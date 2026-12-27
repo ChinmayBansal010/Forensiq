@@ -1,5 +1,5 @@
 import React, { useMemo, useEffect, useState } from "react";
-import { Canvas, useLoader } from "@react-three/fiber";
+import { Canvas, useLoader, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 import { DropInViewer } from "@mkkellogg/gaussian-splats-3d";
@@ -59,6 +59,8 @@ const DensePointCloud = ({ url }: { url: string }) => {
 };
 
 const GaussianSplatLayer = ({ url }: { url: string }) => {
+  const { camera } = useThree();
+  const controls = useThree((state) => state.controls);
   const viewer = useMemo(
     () =>
       new DropInViewer({
@@ -66,6 +68,7 @@ const GaussianSplatLayer = ({ url }: { url: string }) => {
         sharedMemoryForWorkers: false,
         integerBasedSort: true,
         halfPrecisionCovariancesOnGPU: true,
+        maxScreenSpaceSplatSize: 256,
         logLevel: 0,
       }),
     [],
@@ -77,8 +80,44 @@ const GaussianSplatLayer = ({ url }: { url: string }) => {
     viewer
       .addSplatScene(resolveAssetUrl(url), {
         showLoadingUI: false,
-        progressiveLoad: true,
+        progressiveLoad: false,
         splatAlphaRemovalThreshold: 1,
+      })
+      .then(() => {
+        if (disposed || !viewer.splatMesh) return;
+
+        viewer.updateMatrixWorld(true);
+        const bounds = viewer.splatMesh.computeBoundingBox(true);
+        bounds.applyMatrix4(viewer.matrixWorld);
+
+        if (bounds.isEmpty()) return;
+
+        const center = bounds.getCenter(new THREE.Vector3());
+        const size = bounds.getSize(new THREE.Vector3());
+        const radius = Math.max(size.length() * 0.5, 0.1);
+
+        const perspectiveCamera = camera as THREE.PerspectiveCamera;
+        const verticalFov = THREE.MathUtils.degToRad(perspectiveCamera.fov);
+        const horizontalFov =
+          2 * Math.atan(Math.tan(verticalFov * 0.5) * perspectiveCamera.aspect);
+        const limitingFov = Math.min(verticalFov, horizontalFov);
+        const distance = (radius / Math.sin(limitingFov * 0.5)) * 1.35;
+
+        perspectiveCamera.position
+          .copy(center)
+          .add(new THREE.Vector3(0, 0, distance));
+        perspectiveCamera.near = Math.max(distance / 10000, 0.001);
+        perspectiveCamera.far = Math.max(distance + radius * 10, 5000);
+        perspectiveCamera.lookAt(center);
+        perspectiveCamera.updateProjectionMatrix();
+
+        const orbitControls = controls as
+          | { target: THREE.Vector3; update: () => void }
+          | null;
+        if (orbitControls?.target) {
+          orbitControls.target.copy(center);
+          orbitControls.update();
+        }
       })
       .catch((error: unknown) => {
         if (!disposed) {
@@ -92,7 +131,7 @@ const GaussianSplatLayer = ({ url }: { url: string }) => {
         console.error("Failed to dispose Gaussian Splat viewer:", error);
       });
     };
-  }, [url, viewer]);
+  }, [camera, controls, url, viewer]);
 
   return (
     <primitive
@@ -202,7 +241,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
   const hasColmapView = sceneData.points.length > 0 || Boolean(densePointCloudUrl);
 
   return (
-    <div className="relative w-full h-full">
+    <div className="relative h-full min-h-0 w-full min-w-0 overflow-hidden">
       {gaussianUrl && hasColmapView && (
         <div className="absolute left-4 top-4 z-20 flex items-center gap-1 rounded-xl border border-slate-700/70 bg-slate-950/90 p-1 shadow-xl backdrop-blur">
           <button
@@ -237,9 +276,9 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
         gl={{
           antialias: false,
           alpha: false,
-          powerPreference: "low-power",
+          powerPreference: "high-performance",
         }}
-        style={{ background: "#ffffff" }}
+        style={{ background: "#ffffff", width: "100%", height: "100%", display: "block" }}
         camera={{
           position: [0, 0, 5],
           near: 0.01,
