@@ -26,10 +26,8 @@ const InfoPanel: React.FC<InfoPanelProps> = ({
           animate={{ opacity: 1, x: 0, scale: 1 }}
           exit={{ opacity: 0, x: -50, scale: 0.9 }}
           transition={{ type: "spring", damping: 20, stiffness: 300 }}
-          className="absolute top-4 left-4 w-80 bg-gradient-to-br from-slate-950 to-[#10233d] border border-[#315783] rounded-lg shadow-lg z-20 overflow-hidden"
+          className="absolute top-4 left-4 w-80 bg-[#0d1929] border border-[#315783] rounded-lg shadow-lg z-20 overflow-hidden"
         >
-          {/* Animated gradient background */}
-          <div className="absolute inset-0 bg-[#0d1929]" />
           
           {/* Close button */}
           {onClose && (
@@ -72,14 +70,12 @@ const InfoPanel: React.FC<InfoPanelProps> = ({
                 icon={<Target size={16} />}
                 label="Class"
                 value={trajectory.class}
-                gradient="from-blue-500/20 to-blue-600/20"
                 delay={0.1}
               />
               <StatCard
                 icon={<Gauge size={16} />}
                 label="Confidence"
                 value={`${(trajectory.confidence * 100).toFixed(1)}%`}
-                gradient="from-cyan-500/15 to-blue-600/15"
                 delay={0.15}
               />
             </div>
@@ -210,7 +206,6 @@ const StatCard: React.FC<{
   icon: React.ReactNode;
   label: string;
   value: string;
-  gradient: string;
   delay: number;
 }> = ({ icon, label, value, gradient, delay }) => (
   <motion.div
