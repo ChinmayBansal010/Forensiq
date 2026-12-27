@@ -720,8 +720,6 @@ const Dashboard: React.FC = () => {
 
       {/* Custom Fonts & Keyframes */}
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&display=swap');
-        
         @keyframes float {
           0%, 100% { transform: translateY(0px); }
           50% { transform: translateY(-20px); }
