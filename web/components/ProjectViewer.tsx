@@ -10,11 +10,12 @@ import { Loader2, AlertCircle, ArrowLeft, Info, Eye, EyeOff, Layers } from "luci
 interface ProjectViewerProps {
   jobId: string;
   onBack: () => void;
+  onDepthClick: () => void;
 }
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
 
-const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack }) => {
+const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthClick }) => {
   // Data State
   const [sceneData, setSceneData] = useState<SceneData | null>(null);
   const [trajectories, setTrajectories] = useState<Trajectory[]>([]);
@@ -204,6 +205,7 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack }) => {
             trajectories={trajectories}
             currentFrame={currentFrame}
             selectedTrajectoryId={selectedTrajectoryId}
+            onDepthClick={onDepthClick}
           />
 
           {/* Info Panel Overlay */}
