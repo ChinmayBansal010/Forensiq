@@ -156,7 +156,7 @@ def _initial_gaussians(points, max_points, device):
     return means, colors, scales
 
 
-def _write_gaussian_ply(path, params):
+def _write_gaussian_ply(path, params, max_gaussians: int):
     with torch.no_grad():
         means = params["means"].detach().float().cpu().numpy()
         scales = params["scales"].detach().float().cpu().numpy()
@@ -174,16 +174,24 @@ def _write_gaussian_ply(path, params):
     if len(means) == 0:
         raise RuntimeError("Gaussian optimization produced no visible splats.")
 
+    if len(means) > max_gaussians:
+        selected = np.argpartition(opacities, -max_gaussians)[-max_gaussians:]
+        means = means[selected]
+        scales = scales[selected]
+        quats = quats[selected]
+        opacities = opacities[selected]
+        rgb = rgb[selected]
+
     sh_dc = (rgb - 0.5) / _SH_C0
     normals = np.zeros_like(means, dtype=np.float32)
     columns = np.concatenate(
         [means, normals, sh_dc, opacities[:, None], scales, quats],
         axis=1,
-    ).astype(np.float32)
+    ).astype("<f4")
 
     header = [
         "ply",
-        "format ascii 1.0",
+        "format binary_little_endian 1.0",
         f"element vertex {len(columns)}",
         "property float x",
         "property float y",
@@ -206,9 +214,9 @@ def _write_gaussian_ply(path, params):
     ]
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="ascii") as file:
-        file.write("\n".join(header) + "\n")
-        np.savetxt(file, columns, fmt="%.7g")
+    with path.open("wb") as file:
+        file.write(("\\n".join(header) + "\\n").encode("ascii"))
+        columns.tofile(file)
 
     return len(columns)
 
@@ -221,12 +229,14 @@ def _validate_gaussian_ply(path: Path, expected_count: int) -> int:
     property_count = 0
     header_complete = False
 
-    with path.open("r", encoding="ascii") as file:
-        if file.readline().strip() != "ply":
+    with path.open("rb") as file:
+        if file.readline().strip() != b"ply":
             raise RuntimeError("Gaussian export is not a valid PLY file.")
 
-        for line in file:
-            line = line.strip()
+        for raw_line in file:
+            line = raw_line.decode("ascii").strip()
+            if line.startswith("format ") and line != "format binary_little_endian 1.0":
+                raise RuntimeError("Gaussian PLY must use binary little-endian encoding.")
             if line.startswith("element vertex "):
                 vertex_count = int(line.split()[-1])
             elif line.startswith("property "):
@@ -247,32 +257,14 @@ def _validate_gaussian_ply(path: Path, expected_count: int) -> int:
                 f"Gaussian PLY has {property_count} properties; expected 17."
             )
 
-        for vertex_index in range(vertex_count):
-            vertex = file.readline()
-            if not vertex:
-                raise RuntimeError(
-                    f"Gaussian PLY is truncated at vertex {vertex_index + 1} "
-                    f"of {vertex_count}."
-                )
-
-            values = vertex.strip().split()
-            if len(values) != property_count:
-                raise RuntimeError(
-                    f"Gaussian PLY vertex {vertex_index + 1} has "
-                    f"{len(values)} values; expected {property_count}."
-                )
-            try:
-                numeric_values = np.asarray(values, dtype=np.float64)
-            except ValueError as error:
-                raise RuntimeError(
-                    f"Gaussian PLY vertex {vertex_index + 1} contains "
-                    "non-numeric data."
-                ) from error
-            if not np.isfinite(numeric_values).all():
-                raise RuntimeError(
-                    f"Gaussian PLY vertex {vertex_index + 1} contains "
-                    "non-finite values."
-                )
+        values = np.fromfile(file, dtype="<f4", count=vertex_count * property_count)
+        if values.size != vertex_count * property_count:
+            raise RuntimeError(
+                f"Gaussian PLY is truncated: found {values.size} float values; "
+                f"expected {vertex_count * property_count}."
+            )
+        if not np.isfinite(values).all():
+            raise RuntimeError("Gaussian PLY contains non-finite values.")
 
     return vertex_count
 
@@ -496,7 +488,7 @@ def train_gaussian_splats(
     logger.info("Gaussian optimization finished; synchronizing CUDA before export")
     torch.cuda.synchronize()
     logger.info("Exporting Gaussian PLY to {}", output_path)
-    exported_count = _write_gaussian_ply(output_path, params)
+    exported_count = _write_gaussian_ply(output_path, params, max_gaussians)
     validated_count = _validate_gaussian_ply(output_path, exported_count)
     output_size_mb = output_path.stat().st_size / (1024.0 * 1024.0)
 
