@@ -247,15 +247,32 @@ def _validate_gaussian_ply(path: Path, expected_count: int) -> int:
                 f"Gaussian PLY has {property_count} properties; expected 17."
             )
 
-        first_vertex = file.readline().strip().split()
-        if len(first_vertex) != property_count:
-            raise RuntimeError("Gaussian PLY vertex data does not match its header.")
-        try:
-            first_values = np.asarray(first_vertex, dtype=np.float64)
-        except ValueError as error:
-            raise RuntimeError("Gaussian PLY contains non-numeric vertex data.") from error
-        if not np.isfinite(first_values).all():
-            raise RuntimeError("Gaussian PLY contains non-finite vertex data.")
+        for vertex_index in range(vertex_count):
+            vertex = file.readline()
+            if not vertex:
+                raise RuntimeError(
+                    f"Gaussian PLY is truncated at vertex {vertex_index + 1} "
+                    f"of {vertex_count}."
+                )
+
+            values = vertex.strip().split()
+            if len(values) != property_count:
+                raise RuntimeError(
+                    f"Gaussian PLY vertex {vertex_index + 1} has "
+                    f"{len(values)} values; expected {property_count}."
+                )
+            try:
+                numeric_values = np.asarray(values, dtype=np.float64)
+            except ValueError as error:
+                raise RuntimeError(
+                    f"Gaussian PLY vertex {vertex_index + 1} contains "
+                    "non-numeric data."
+                ) from error
+            if not np.isfinite(numeric_values).all():
+                raise RuntimeError(
+                    f"Gaussian PLY vertex {vertex_index + 1} contains "
+                    "non-finite values."
+                )
 
     return vertex_count
 
