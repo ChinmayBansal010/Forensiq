@@ -15,6 +15,7 @@ import ProcessingView from "./components/ProcessingView";
 import ProjectViewer from "./components/ProjectViewer";
 import Depth3DPage from "./components/Depth3DPage";
 import Chatbot from "./components/Chatbot";
+import { AccessDeniedPage, LoadingScreen, NotFoundPage } from "./components/StatusPages";
 
 import { auth } from "./firebase";
 import { useAuthState } from "react-firebase-hooks/auth";
@@ -26,13 +27,7 @@ import { useAuthState } from "react-firebase-hooks/auth";
 const ProtectedRoute = ({ children }: { children: React.ReactElement }) => {
   const [user, loading] = useAuthState(auth);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#080f1b] flex items-center justify-center text-white">
-        Checking authentication…
-      </div>
-    );
-  }
+  if (loading) return <LoadingScreen message="Checking your session" />;
 
   if (!user) return <Navigate to="/auth" replace />;
 
@@ -43,7 +38,7 @@ const ProtectedRoute = ({ children }: { children: React.ReactElement }) => {
 const AuthOnlyRoute = ({ children }: { children: React.ReactElement }) => {
   const [user, loading] = useAuthState(auth);
 
-  if (loading) return null;
+  if (loading) return <LoadingScreen message="Checking your session" />;
   if (user) return <Navigate to="/dashboard" replace />;
 
   return children;
@@ -179,8 +174,9 @@ const App: React.FC = () => {
             }
           />
 
-          {/* FALLBACK */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="/access-denied" element={<AccessDeniedPage />} />
+
+          <Route path="*" element={<NotFoundPage />} />
 
         </Routes>
       </main>
