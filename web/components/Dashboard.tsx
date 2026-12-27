@@ -252,7 +252,7 @@ const Dashboard: React.FC = () => {
       {/* Main workspace */}
       <div className="fixed inset-0 pointer-events-none opacity-5">
         <motion.div
-          className="absolute inset-0 bg-gradient-to-b from-transparent via-cyan-500 to-transparent h-px"
+          className="absolute inset-0 bg-gradient-to-b from-transparent via-blue-500 to-transparent h-px"
           animate={{ y: ["0%", "100%"] }}
           transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
         />
