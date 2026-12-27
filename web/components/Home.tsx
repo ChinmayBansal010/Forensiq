@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Send } from "lucide-react";
 
 interface HomeProps {
@@ -307,6 +307,10 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
             <p className="text-xs text-slate-700">
               Video-based 3D reconstruction and scene visualization
             </p>
+            <nav aria-label="Legal information" className="mt-5 flex justify-center gap-5 text-xs">
+              <Link to="/privacy" className="text-slate-400 transition-colors hover:text-blue-300">Privacy</Link>
+              <Link to="/terms" className="text-slate-400 transition-colors hover:text-blue-300">Terms</Link>
+            </nav>
           </div>
         </div>
       </div>
