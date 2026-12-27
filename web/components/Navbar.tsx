@@ -3,13 +3,10 @@ import {
   Box,
   User,
   LogOut,
-  FileText,
-  DollarSign,
   Mail,
   Shield,
   Menu,
   X,
-  ChevronDown,
 } from "lucide-react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 
@@ -32,40 +29,13 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const handleLogoClick = (e: React.MouseEvent) => {
+  const handleLogoClick = () => {
     setMobileMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (location.pathname === "/") window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const scrollToSection = (sectionId: string) => {
-    if (location.pathname !== "/") {
-      navigate("/");
-      setTimeout(() => {
-        const element = document.getElementById(sectionId);
-        if (element) {
-          const navbarHeight = 64;
-          const elementPosition = element.getBoundingClientRect().top;
-          const offsetPosition = elementPosition + window.pageYOffset - navbarHeight;
-          
-          window.scrollTo({
-            top: offsetPosition,
-            behavior: "smooth"
-          });
-        }
-      }, 100);
-    } else {
-      const element = document.getElementById(sectionId);
-      if (element) {
-        const navbarHeight = 64;
-        const elementPosition = element.getBoundingClientRect().top;
-        const offsetPosition = elementPosition + window.pageYOffset - navbarHeight;
-        
-        window.scrollTo({
-          top: offsetPosition,
-          behavior: "smooth"
-        });
-      }
-    }
+    navigate({ pathname: "/", hash: sectionId });
     setMobileMenuOpen(false);
   };
 
@@ -133,13 +103,6 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
                 Contact
               </NavLink>
 
-              <NavLink
-                onClick={() => scrollToSection("creators")}
-                active={false}
-              >
-                Creators
-              </NavLink>
-
               <div className="w-px h-6 bg-slate-700 mx-2" />
 
               <button
@@ -154,9 +117,8 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
                 onClick={() => navigate("/auth?mode=signup")}
                 className="group relative px-5 py-2 rounded-lg text-sm font-bold text-white overflow-hidden transition-all hover:scale-105"
                 style={{
-                  background:
-                    "linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)",
-                  boxShadow: "0 4px 15px rgba(59, 130, 246, 0.3)",
+                  background: "#2563eb",
+                  boxShadow: "0 3px 10px rgba(37, 99, 235, 0.16)",
                   fontFamily: '"Rajdhani", sans-serif',
                 }}
               >
@@ -189,8 +151,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
                 <div
                   className="w-8 h-8 rounded-full flex items-center justify-center relative overflow-hidden"
                   style={{
-                    background:
-                      "linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(139, 92, 246, 0.2) 100%)",
+                    background: "rgba(37, 99, 235, 0.12)",
                     border: "1px solid rgba(59, 130, 246, 0.3)",
                   }}
                 >
@@ -241,9 +202,6 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
                 <MobileNavLink onClick={() => scrollToSection("contact")}>
                   Contact
                 </MobileNavLink>
-                <MobileNavLink onClick={() => scrollToSection("creators")}>
-                  Creators
-                </MobileNavLink>
 
                 <div className="h-px bg-slate-800 my-3" />
 
@@ -264,8 +222,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
                   }}
                   className="w-full px-4 py-3 rounded-lg text-sm font-bold text-white"
                   style={{
-                    background:
-                      "linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)",
+                    background: "#2563eb",
                   }}
                 >
                   Get Access
@@ -336,8 +293,7 @@ const NavLink: React.FC<NavLinkProps> = ({ onClick, active, children }) => (
       <div
         className="absolute inset-0 rounded-lg"
         style={{
-          background:
-            "linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%)",
+          background: "rgba(37, 99, 235, 0.08)",
           border: "1px solid rgba(59, 130, 246, 0.3)",
         }}
       />
