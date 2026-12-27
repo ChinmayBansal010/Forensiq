@@ -598,7 +598,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
             </div>
 
             {/* Contact Info */}
-            <div className="space-y-8 md:pt-12">
+            <div className="space-y-6">
               <ContactInfoCard
                 icon={Mail}
                 title="Email Support"
@@ -607,7 +607,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
               />
 
               <div
-                className="p-7 rounded-xl md:ml-10"
+                className="p-7 rounded-xl"
                 style={{
                   background: "rgba(15, 23, 42, 0.72)",
                   border: "1px solid rgba(100, 116, 139, 0.22)",
