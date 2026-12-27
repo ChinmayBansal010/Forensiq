@@ -294,12 +294,12 @@ const Dashboard: React.FC = () => {
         />
       </div>
 
-      <div className="relative z-10 max-w-[1600px] mx-auto px-8 py-16">
+      <div className="relative z-10 max-w-[1600px] mx-auto px-6 sm:px-8 pt-32 pb-16">
         {/* Header Section - More Spacing */}
         <motion.div
           initial={{ opacity: 0, y: -30 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-16"
+          className="mb-12"
         >
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
             <div className="flex-1">
@@ -307,7 +307,7 @@ const Dashboard: React.FC = () => {
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: 0.2 }}
-                className="inline-flex items-center gap-3 mb-4 px-4 py-2 bg-blue-500/10 border border-blue-500/30 rounded-full backdrop-blur-xl"
+                className="inline-flex items-center gap-3 mb-5 px-4 py-2 bg-slate-900/60 border border-slate-700/70 rounded-full"
               >
                 <Activity size={16} className="text-blue-400 animate-pulse" />
                 <span className="text-blue-400 text-xs font-bold uppercase tracking-widest">
@@ -315,7 +315,7 @@ const Dashboard: React.FC = () => {
                 </span>
               </motion.div>
 
-              <h1 className="text-6xl md:text-7xl lg:text-8xl font-black mb-4 tracking-tight leading-none">
+              <h1 className="text-5xl sm:text-6xl lg:text-7xl font-black mb-4 tracking-tight leading-[1.08]">
                 <span
                   className="text-white"
                   style={{ fontFamily: '"Orbitron", monospace' }}
@@ -324,7 +324,7 @@ const Dashboard: React.FC = () => {
                 </span>
                 <br />
                 <span
-                  className="bg-gradient-to-r from-blue-400 via-cyan-400 to-blue-400 bg-clip-text text-transparent"
+                  className="text-cyan-400"
                   style={{ fontFamily: '"Orbitron", monospace' }}
                 >
                   CONTROL
