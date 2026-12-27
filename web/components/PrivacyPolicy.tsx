@@ -124,10 +124,12 @@ const PrivacyPolicy: React.FC = () => (
           <h2 className="mb-3 text-xl font-semibold text-white">India-specific note</h2>
           <p>
             India's Digital Personal Data Protection Act, 2023 and the Digital Personal Data
-            Protection Rules, 2025 have a phased commencement schedule. The Government's
-            13 November 2025 notifications set the main Act provisions in sections 3 to 17 and
-            Rules 3, 5 to 16, 22 and 23 to commence eighteen months after publication,
-            on 13 May 2027. Other provisions commenced earlier. Whether the Act applies to this
+            Protection Rules, 2025 have a phased commencement schedule. Under the Government's
+            13 November 2025 notifications, sections 3 to 5, section 6(1) to 6(8) and 6(10),
+            and sections 7 to 17 of the Act, together with Rules 3, 5 to 16, 22 and 23, are
+            scheduled to commence eighteen months after publication, on 13 May 2027. Section
+            6(9) of the Act and Rule 4 commenced after one year, on 13 November 2026; other
+            specified provisions commenced on publication. Whether the Act applies to this
             project depends on the operator, the services offered, and the personal-data
             processing involved. This notice does not claim that Forensiq is DPDP-compliant.
           </p>
