@@ -73,14 +73,14 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
 
   return (
     <nav
-      className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-7xl h-16 rounded-2xl transition-all duration-300
+      className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%_-_2rem)] max-w-7xl h-16 rounded-2xl transition-all duration-300
         ${
           scrolled
-            ? "bg-slate-900/95 border border-slate-700/80 shadow-xl shadow-black/25"
-            : "bg-slate-900/90 border border-slate-700/70 shadow-lg shadow-black/20"
+            ? "bg-slate-950/45 border border-white/10 shadow-lg shadow-black/10"
+            : "bg-slate-950/30 border border-white/10 shadow-md shadow-black/10"
         }
       `}
-      style={{ backdropFilter: "blur(12px)" }}
+      style={{ backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)" }}
     >
       <div className="w-full h-full px-5 sm:px-7 flex items-center justify-between">
         {/* Logo - Using Link component for more reliable routing */}
@@ -225,7 +225,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
           className="lg:hidden absolute top-full left-0 right-0 mt-2 rounded-xl border border-slate-700 shadow-xl overflow-hidden"
           style={{
             background:
-              "rgba(15, 23, 42, 0.98)",
+              "rgba(8, 12, 22, 0.82)",
             backdropFilter: "blur(12px)",
           }}
         >
