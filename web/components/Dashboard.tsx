@@ -761,7 +761,7 @@ const StatCard3D: React.FC<{
       border: "border-[#3b82f6]/30",
       glow: "shadow-blue-500/20",
     },
-    green: {
+    success: {
       text: "text-blue-300",
       bg: "bg-blue-500/10",
       border: "border-blue-400/30",
