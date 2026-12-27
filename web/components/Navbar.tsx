@@ -46,11 +46,11 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
       className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%_-_2rem)] max-w-7xl h-16 rounded-2xl transition-all duration-300
         ${
           scrolled
-            ? "bg-slate-950/45 border border-white/10 shadow-lg shadow-black/10"
-            : "bg-slate-950/30 border border-white/10 shadow-md shadow-black/10"
+            ? "bg-[#0a0e1a]/90 border border-slate-800"
+            : "bg-[#0a0e1a]/80 border border-slate-800"
         }
       `}
-      style={{ backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)" }}
+      style={{ backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(16px)" }}
     >
       <div className="w-full h-full px-5 sm:px-7 flex items-center justify-between">
         {/* Logo - Using Link component for more reliable routing */}
@@ -60,7 +60,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
           className="flex items-center gap-2 focus:outline-none group active:scale-95 transition-transform no-underline"
           aria-label="Go to home page"
         >
-          <div className="w-9 h-9 rounded-lg flex items-center justify-center overflow-hidden transition-all duration-300 group-hover:scale-110 shadow-[0_0_20px_rgba(59,130,246,0.4)]">
+          <div className="w-9 h-9 flex items-center justify-center overflow-hidden">
             <img
               src="/favicon1.jpeg"
               alt="Forensiq Logo"
@@ -115,18 +115,14 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
 
               <button
                 onClick={() => navigate("/auth?mode=signup")}
-                className="group relative px-5 py-2 rounded-lg text-sm font-bold text-white overflow-hidden transition-all hover:scale-105"
+                className="px-5 py-2 rounded-md text-sm font-semibold text-white transition-colors hover:bg-blue-700"
                 style={{
                   background: "#2563eb",
                   boxShadow: "0 3px 10px rgba(37, 99, 235, 0.16)",
                   fontFamily: '"Rajdhani", sans-serif',
                 }}
               >
-                <div className="absolute inset-0 bg-gradient-to-r from-blue-400 to-violet-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                <div className="relative z-10 flex items-center gap-2">
-                  <Shield size={14} />
-                  Get Access
-                </div>
+                Get Started
               </button>
             </>
           ) : (
@@ -151,8 +147,8 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
                 <div
                   className="w-8 h-8 rounded-full flex items-center justify-center relative overflow-hidden"
                   style={{
-                    background: "rgba(37, 99, 235, 0.12)",
-                    border: "1px solid rgba(59, 130, 246, 0.3)",
+                    background: "#172334",
+                    border: "1px solid #334155",
                   }}
                 >
                   <User size={16} className="text-blue-400" />
@@ -185,8 +181,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
         <div
           className="lg:hidden absolute top-full left-0 right-0 mt-2 rounded-xl border border-slate-700 shadow-xl overflow-hidden"
           style={{
-            background:
-              "rgba(8, 12, 22, 0.82)",
+            background: "#0a0e1a",
             backdropFilter: "blur(12px)",
           }}
         >
@@ -293,12 +288,11 @@ const NavLink: React.FC<NavLinkProps> = ({ onClick, active, children }) => (
       <div
         className="absolute inset-0 rounded-lg"
         style={{
-          background: "rgba(37, 99, 235, 0.08)",
-          border: "1px solid rgba(59, 130, 246, 0.3)",
+          background: "#172334",
+          border: "1px solid #334155",
         }}
       />
     )}
-    <div className="absolute inset-0 bg-slate-800 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg" />
     <span className="relative z-10">{children}</span>
   </button>
 );
