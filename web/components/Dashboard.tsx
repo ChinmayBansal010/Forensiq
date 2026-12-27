@@ -268,19 +268,7 @@ const Dashboard: React.FC = () => {
         >
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
             <div className="flex-1">
-              <motion.div
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.2 }}
-                className="inline-flex items-center gap-3 mb-5 px-4 py-2 bg-slate-900/60 border border-slate-700/70 rounded-full"
-              >
-                <Activity size={16} className="text-blue-400 animate-pulse" />
-                <span className="text-blue-400 text-xs font-bold uppercase tracking-widest">
-                  LIVE SYSTEM
-                </span>
-              </motion.div>
-
-              <h1 className="text-5xl sm:text-6xl lg:text-7xl font-black mb-4 tracking-tight leading-[1.08]">
+<h1 className="text-5xl sm:text-6xl lg:text-7xl font-black mb-4 tracking-tight leading-[1.08]">
                 <span
                   className="text-white"
                   style={{ fontFamily: '"Orbitron", monospace' }}
