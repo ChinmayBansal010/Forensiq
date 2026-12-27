@@ -46,6 +46,8 @@ const Auth: React.FC = () => {
       else if (err.code === "auth/user-not-found") setError("We couldn't find an account with that email.");
       else if (err.code === "auth/wrong-password" || err.code === "auth/invalid-credential") setError("The email or password is incorrect.");
       else if (err.code === "auth/email-already-in-use") setError("An account with this email already exists.");
+      else if (err.code === "auth/too-many-requests") setError("Too many attempts. Wait a little before trying again.");
+      else if (err.code === "auth/network-request-failed") setError("Could not reach the sign-in service. Check your connection and try again.");
       else setError("We couldn't complete that request. Try again.");
     } finally {
       setLoading(false);
