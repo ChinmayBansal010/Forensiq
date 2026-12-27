@@ -336,6 +336,8 @@ const ViewToggleButton: React.FC<{
     whileHover={{ scale: 1.05 }}
     whileTap={{ scale: 0.95 }}
     onClick={onClick}
+    aria-label={label}
+    title={label}
     className={`
       px-3 py-2 rounded-xl border transition-all flex items-center gap-2 text-sm font-bold
       ${active 
