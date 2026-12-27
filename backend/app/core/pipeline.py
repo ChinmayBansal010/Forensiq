@@ -1,4 +1,9 @@
 import json
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
 from app.core.config import DATA_ROOT
 from app.core.job_manager import update_status
 from app.pipelines.frame_extract.extract import extract_frames
@@ -14,6 +19,44 @@ from app.core.job_state import update_job_state, update_stage
 
 logger = get_logger()
 
+RECONSTRUCTION_FPS = 2.0
+MAX_RECONSTRUCTION_FRAMES = 1200
+
+
+def _convert_gaussian_ply_to_ksplat(input_path: Path, output_path: Path):
+    project_root = Path(__file__).resolve().parents[3]
+    converter_script = project_root / "web" / "scripts" / "create-ksplat.mjs"
+    node_executable = shutil.which("node")
+
+    if node_executable is None:
+        raise RuntimeError("Node.js is required to convert Gaussian PLY to KSPLAT.")
+    if not converter_script.is_file():
+        raise RuntimeError(f"KSPLAT converter script is missing: {converter_script}")
+
+    completed = subprocess.run(
+        [
+            node_executable,
+            str(converter_script),
+            str(input_path),
+            str(output_path),
+            "0",
+            "1",
+        ],
+        cwd=project_root,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    if completed.stdout.strip():
+        logger.info("{}", completed.stdout.strip())
+    if completed.stderr.strip():
+        logger.warning("KSPLAT converter: {}", completed.stderr.strip())
+    if not output_path.is_file() or output_path.stat().st_size == 0:
+        raise RuntimeError("KSPLAT conversion did not create a valid output file.")
+
+    return output_path
+
 
 def run_pipeline(job_id: str, uid: str):
     try:
@@ -27,26 +70,43 @@ def run_pipeline(job_id: str, uid: str):
         reconstruction_frames_dir = job_dir / "recon" / "colmap_images"
 
         update_stage(job_id, "EXTRACT_FRAMES", uid)
-        logger.info("Starting frame extraction for job %s", job_id)
+        logger.info("Starting frame processing for job {}", job_id)
 
-        normalize_video(input_video, safe_video)
-        extract_frames(
-            video_path=safe_video,
-            output_dir=frames_dir,
-            max_frames=None,
+        stage_started_at = time.perf_counter()
+        normalize_video(input_video, safe_video, fps=RECONSTRUCTION_FPS)
+        logger.info(
+            "Video normalization stage completed in {:.2f} seconds",
+            time.perf_counter() - stage_started_at,
         )
 
-        logger.info("Preparing optimized COLMAP frame set for job %s", job_id)
+        stage_started_at = time.perf_counter()
+        extracted_count = extract_frames(
+            video_path=safe_video,
+            output_dir=frames_dir,
+            max_frames=MAX_RECONSTRUCTION_FRAMES,
+        )
+        logger.info(
+            "Frame extraction stage completed: {} frames in {:.2f} seconds",
+            extracted_count,
+            time.perf_counter() - stage_started_at,
+        )
+
+        logger.info("Preparing optimized COLMAP frame set for job {}", job_id)
+        stage_started_at = time.perf_counter()
         select_reconstruction_frames(
             image_dir=frames_dir,
             output_dir=reconstruction_frames_dir,
-            source_fps=30.0,
-            target_fps=2.0,
-            max_frames=1200,
+            source_fps=RECONSTRUCTION_FPS,
+            target_fps=RECONSTRUCTION_FPS,
+            max_frames=MAX_RECONSTRUCTION_FRAMES,
             blur_threshold=60.0,
         )
+        logger.info(
+            "Reconstruction frame selection completed in {:.2f} seconds",
+            time.perf_counter() - stage_started_at,
+        )
 
-        logger.info("Starting SfM for job %s", job_id)
+        logger.info("Starting SfM for job {}", job_id)
         update_stage(job_id, "SFM", uid)
 
         best_model_dir = run_colmap_sfm(
@@ -61,6 +121,66 @@ def run_pipeline(job_id: str, uid: str):
             model_dir=best_model_dir,
             output_path=job_dir / "results" / "scene.json",
         )
+
+        update_stage(job_id, "GAUSSIAN_SPLATTING", uid)
+        gaussian_path = job_dir / "results" / "gaussian" / "point_cloud.ply"
+        gaussian_started_at = time.perf_counter()
+        logger.info(
+            "Gaussian Splatting training starting for job {} using COLMAP model {}",
+            job_id,
+            best_model_dir,
+        )
+        try:
+            from app.pipelines.sfm.train_gaussians import train_gaussian_splats
+
+            gaussian_result = train_gaussian_splats(
+                model_dir=best_model_dir,
+                image_dir=reconstruction_frames_dir,
+                output_path=gaussian_path,
+            )
+            if not gaussian_path.is_file() or gaussian_path.stat().st_size == 0:
+                raise RuntimeError(
+                    "Gaussian training returned without creating a non-empty PLY file"
+                )
+
+            gaussian_asset_path = gaussian_path
+            ksplat_path = gaussian_path.with_suffix(".ksplat")
+            try:
+                gaussian_asset_path = _convert_gaussian_ply_to_ksplat(
+                    gaussian_path,
+                    ksplat_path,
+                )
+                gaussian_result["optimized_model"] = str(gaussian_asset_path)
+                gaussian_result["optimized_output_size_mb"] = round(
+                    gaussian_asset_path.stat().st_size / (1024.0 * 1024.0),
+                    2,
+                )
+            except Exception:
+                logger.exception(
+                    "KSPLAT conversion failed for job {}; serving validated PLY instead",
+                    job_id,
+                )
+
+            with open(scene_path, "r", encoding="utf-8") as file:
+                scene = json.load(file)
+            scene.setdefault("assets", {})["gaussian_splats"] = (
+                f"/jobs/{job_id}/results/gaussian/{gaussian_asset_path.name}"
+            )
+            with open(scene_path, "w", encoding="utf-8") as file:
+                json.dump(scene, file, indent=2)
+            logger.info(
+                "Gaussian Splatting completed for job {} in {:.2f} seconds: {}",
+                job_id,
+                time.perf_counter() - gaussian_started_at,
+                gaussian_result,
+            )
+        except Exception:
+            logger.exception(
+                "Gaussian Splatting failed for job {} after {:.2f} seconds; "
+                "continuing with COLMAP results",
+                job_id,
+                time.perf_counter() - gaussian_started_at,
+            )
 
         update_stage(job_id, "DETECTION", uid)
         events_path = run_detection_and_projection(

@@ -189,11 +189,11 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack }) => {
       </motion.div>
 
       {/* Main Content */}
-      <div className="flex h-full pt-16">
+      <div className="absolute inset-x-0 top-16 bottom-0 flex min-h-0">
         
         {/* Scene Viewer */}
         <motion.div
-          className="flex-1 relative"
+          className="relative min-h-0 min-w-0 flex-1"
           animate={{ 
             marginRight: showEventList ? '320px' : '0px'
           }}

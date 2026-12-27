@@ -1,6 +1,7 @@
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 from app.core.logger import get_logger
@@ -29,7 +30,7 @@ def _resolve_ffmpeg_executable() -> str:
 def normalize_video(
     input_path: Path,
     output_path: Path,
-    fps: int = 30,
+    fps: float = 2.0,
 ):
     if not input_path.is_file():
         raise FileNotFoundError(f"Input video does not exist: {input_path}")
@@ -42,13 +43,15 @@ def normalize_video(
         ffmpeg_exe,
         "-y",
         "-i", str(input_path),
+        "-vf", f"fps={fps:g}",
         "-c:v", "libx264",
+        "-preset", "ultrafast",
         "-pix_fmt", "yuv420p",
-        "-r", str(fps),
         str(output_path),
     ]
 
-    logger.info("Normalizing video for OpenCV compatibility")
+    logger.info("Normalizing video at {} FPS for OpenCV compatibility", fps)
+    started_at = time.perf_counter()
 
     try:
         subprocess.run(
@@ -58,7 +61,12 @@ def normalize_video(
             check=True,
             text=True,
         )
-        logger.info(f"Normalized video saved to: {output_path.resolve()}")
+        elapsed = time.perf_counter() - started_at
+        logger.info(
+            "Normalized video saved to {} in {:.2f} seconds",
+            output_path.resolve(),
+            elapsed,
+        )
     except subprocess.CalledProcessError as error:
-        logger.error("FFmpeg process failed: %s", error.stderr)
+        logger.error("FFmpeg process failed: {}", error.stderr)
         raise

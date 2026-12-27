@@ -1,4 +1,5 @@
 import json
+import time
 import numpy as np
 from pathlib import Path
 from scipy.spatial import cKDTree
@@ -19,46 +20,66 @@ def run_detection_and_projection(
 
     camera = scene["camera"]
     frames = scene["frames"]
-    sparse_points = scene["points"]
+    all_points = scene["points"]
+    geometry_points = [
+        point for point in all_points
+        if not point.get("synthetic", False)
+    ]
 
     print(f"[DETECTION] Frames: {len(frames)}")
-    print(f"[DETECTION] Sparse points: {len(sparse_points)}")
+    print(f"[DETECTION] Visualization points: {len(all_points)}")
+    print(f"[DETECTION] Genuine COLMAP geometry points: {len(geometry_points)}")
+    print(
+        f"[DETECTION] Synthetic visualization points excluded from projection: "
+        f"{len(all_points) - len(geometry_points)}"
+    )
 
-    # --- Build KD-tree once ---
-    points_xyz = np.array([p["xyz"] for p in sparse_points], dtype=np.float32)
+    if not geometry_points:
+        raise RuntimeError("Scene contains no genuine COLMAP points for 3D projection.")
+
+    points_xyz = np.asarray(
+        [point["xyz"] for point in geometry_points],
+        dtype=np.float32,
+    )
     kdtree = cKDTree(points_xyz)
 
-    detector = ObjectDetector(conf_threshold=0.10)
+    detector = ObjectDetector(conf_threshold=0.10, batch_size=16)
 
     frame_map = {}
     image_paths = []
 
     for frame_data in frames:
-        img = frames_dir / frame_data["image"]
-        if img.exists():
-            image_paths.append(str(img))
-            frame_map[str(img)] = frame_data
+        image_path = frames_dir / frame_data["image"]
+        if image_path.exists():
+            image_key = str(image_path)
+            image_paths.append(image_key)
+            frame_map[image_key] = frame_data
 
     print(f"[DETECTION] Images to process: {len(image_paths)}")
 
-    print("[DETECTION] Running YOLO")
+    print("[DETECTION] Running YOLO with batch size 16")
+    yolo_started_at = time.perf_counter()
     batch_results = detector.detect_batch(image_paths)
-    print("[DETECTION] YOLO finished")
+    print(
+        f"[DETECTION] YOLO finished in "
+        f"{time.perf_counter() - yolo_started_at:.2f} seconds"
+    )
 
     events = []
+    projection_started_at = time.perf_counter()
 
-    for i, (img_path, detections) in enumerate(batch_results.items()):
-        print(f"[PROJECTION] Frame {i+1}/{len(batch_results)}")
+    for index, (image_path, detections) in enumerate(batch_results.items()):
+        print(f"[PROJECTION] Frame {index + 1}/{len(batch_results)}")
 
-        frame_data = frame_map[img_path]
+        frame_data = frame_map[image_path]
 
-        for det in detections:
+        for detection in detections:
             projected = project_detection_to_3d(
-                bbox=det["bbox"],
+                bbox=detection["bbox"],
                 frame_data=frame_data,
                 camera=camera,
                 kdtree=kdtree,
-                points_xyz=points_xyz
+                points_xyz=points_xyz,
             )
 
             if projected is None:
@@ -66,12 +87,16 @@ def run_detection_and_projection(
 
             events.append({
                 "frame": frame_data["image"],
-                "class": det["class"],
-                "confidence": det["confidence"],
+                "class": detection["class"],
+                "confidence": detection["confidence"],
                 "xyz": projected["xyz"],
-                "error": projected["error"]
+                "error": projected["error"],
             })
 
+    print(
+        f"[PROJECTION] Completed in "
+        f"{time.perf_counter() - projection_started_at:.2f} seconds"
+    )
     print(f"[DETECTION] Total events: {len(events)}")
 
     output_path.parent.mkdir(parents=True, exist_ok=True)

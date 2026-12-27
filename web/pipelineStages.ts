@@ -2,6 +2,7 @@ export const PIPELINE_STAGES = [
     "UPLOAD",
     "EXTRACT_FRAMES",
     "SFM",
+    "GAUSSIAN_SPLATTING",
     "DETECTION",
     "TRAJECTORIES",
     "TIMELINE",

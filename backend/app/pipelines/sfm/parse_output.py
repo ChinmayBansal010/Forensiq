@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-import numpy as np
 
 from app.pipelines.sfm.colmap_io import (
     read_cameras_binary,
@@ -58,26 +57,17 @@ def parse_sparse_points(model_dir: Path, max_points=30000):
     points = read_points3D_binary(model_dir / "points3D.bin")
 
     parsed = []
-    for p in points.values():
+    for point in points.values():
         parsed.append({
-            "xyz": p.xyz.tolist(),
-            "rgb": p.rgb.tolist(),
-            "track_len": len(p.image_ids),
-            "error": float(p.error),
+            "xyz": point.xyz.tolist(),
+            "rgb": point.rgb.tolist(),
+            "track_len": len(point.image_ids),
+            "error": float(point.error),
         })
 
-    # Keep strongest points only (web sanity)
-    parsed.sort(key=lambda p: p["track_len"], reverse=True)
-    parsed = parsed[:max_points]
-
-    parsed = densify_points(
-        parsed,
-        points_per_anchor=30,
-        noise_std=0.0025,
-        max_total=2000000,
-    )
-
-    return parsed
+    # Keep only genuine COLMAP points; never fabricate visualization points.
+    parsed.sort(key=lambda point: point["track_len"], reverse=True)
+    return parsed[:max_points]
 
 
 def build_scene_json(
@@ -101,41 +91,3 @@ def build_scene_json(
         json.dump(scene, f, indent=2)
 
     return output_path
-
-
-
-def densify_points(
-    points,
-    points_per_anchor=5,
-    noise_std=0.002,
-    max_total=120000,
-):
-    """
-    Artificially densify sparse points by jittering around each anchor point.
-    Visualization-only. Do not use for geometry.
-    """
-
-    rng = np.random.default_rng(42)
-    dense = []
-
-    for p in points:
-        base_xyz = np.array(p["xyz"])
-        base_rgb = p["rgb"]
-        base_track = p["track_len"]
-        base_error = p["error"]
-
-        dense.append(p)  # keep original
-
-        for _ in range(points_per_anchor):
-            jitter = rng.normal(0, noise_std, size=3)
-            dense.append({
-                "xyz": (base_xyz + jitter).tolist(),
-                "rgb": base_rgb,
-                "track_len": max(1, base_track - 1),
-                "error": base_error,
-            })
-
-        if len(dense) >= max_total:
-            break
-
-    return dense[:max_total]
