@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import HTTPException
 
 from app.core.config import DATA_ROOT
+from app.core.firebase_admin import db
 from app.core.logger import get_logger
 from app.schemas.job import Job
 
@@ -104,8 +105,38 @@ def load_owned_job(job_id: str, uid: str) -> Job:
     except FileNotFoundError as error:
         raise HTTPException(status_code=404, detail="Job not found.") from error
 
-    if not job.owner_uid or job.owner_uid != uid:
+    if job.owner_uid:
+        if job.owner_uid != uid:
+            raise HTTPException(status_code=404, detail="Job not found.")
+        return job
+
+    try:
+        legacy_record = (
+            db.collection("users")
+            .document(uid)
+            .collection("jobs")
+            .document(normalized_id)
+            .get()
+        )
+    except Exception as error:
+        logger.exception("Could not verify legacy ownership for job {}", normalized_id)
+        raise HTTPException(
+            status_code=503,
+            detail="Job ownership could not be verified. Try again.",
+        ) from error
+
+    if not legacy_record.exists:
         raise HTTPException(status_code=404, detail="Job not found.")
+
+    job.owner_uid = uid
+    try:
+        save_job(job)
+    except OSError as error:
+        logger.exception("Could not migrate ownership for job {}", normalized_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Job ownership could not be saved. Try again.",
+        ) from error
 
     return job
 
