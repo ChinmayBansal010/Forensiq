@@ -543,7 +543,7 @@ const Dashboard: React.FC = () => {
                         whileHover={{ scale: 1.02, x: 5 }}
                         className={`group grid grid-cols-12 gap-4 items-center p-5 rounded-2xl transition-all cursor-pointer backdrop-blur-xl ${
                           isSelected
-                            ? "bg-[#1b3b69] border-2 border-cyan-400/70"
+                            ? "bg-[#1b3b69] border-2 border-blue-400/70"
                             : "bg-[#14243d]/68 border border-[#2d4268] hover:border-[#60a5fa]/70 hover:bg-[#1a3155]"
                         }`}
                         onClick={() =>
@@ -722,7 +722,7 @@ const getStatusConfig = (status: string) => {
         icon: Loader2,
         color: "text-[#93c5fd]",
         bg: "bg-[#2563eb]/10",
-        border: "border-cyan-500/30",
+        border: "border-blue-500/30",
         label: "PROCESSING",
         spinning: true,
       };
