@@ -52,21 +52,21 @@ const Auth: React.FC = () => {
     }
   };
 
-  const fieldClass = "w-full rounded-md border border-slate-700 bg-[#11151b] px-4 py-3 text-sm text-slate-100 placeholder:text-slate-600 outline-none transition-colors focus:border-slate-400";
+  const fieldClass = "w-full rounded-md border border-[#34445c] bg-[#0d1726] px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 outline-none transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15";
 
   return (
-    <main className="min-h-screen bg-[#0b0d10] px-5 pb-16 pt-28 text-slate-100">
-      <div className="mx-auto grid min-h-[calc(100vh-11rem)] max-w-5xl items-center gap-14 md:grid-cols-[1fr_420px]">
+    <main className="min-h-screen bg-[#080f1b] px-5 pb-16 pt-28 text-slate-100">
+      <div className="mx-auto grid min-h-[calc(100vh-11rem)] max-w-6xl items-center gap-12 md:grid-cols-[1fr_440px]">
         <section className="hidden md:block">
-          <p className="mb-5 text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Forensiq / Workspace access</p>
-          <h1 className="max-w-xl text-5xl font-semibold leading-tight tracking-tight text-white">Video to 3D reconstruction, in one workspace.</h1>
-          <p className="mt-6 max-w-lg text-base leading-7 text-slate-400">Sign in to manage reconstruction jobs, review generated scenes, and inspect depth-based outputs.</p>
-          <div className="mt-10 border-t border-slate-800 pt-5 text-sm text-slate-500">COLMAP · Gaussian Splatting · Depth Anything V2</div>
+          <div className="mb-6 flex items-center gap-3"><span className="h-px w-8 bg-blue-500" /><p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Forensiq / Workspace access</p></div>
+          <h1 className="max-w-xl text-5xl font-semibold leading-[1.12] tracking-tight text-white">Turn video into <span className="text-blue-400">3D scenes.</span></h1>
+          <p className="mt-6 max-w-lg text-base leading-7 text-slate-400">Access your reconstruction workspace to manage jobs, review generated scenes, and inspect depth-based outputs.</p>
+          <div className="mt-10 flex flex-wrap gap-x-6 gap-y-2 border-t border-[#26364d] pt-5 text-xs font-medium uppercase tracking-wide text-slate-500"><span>COLMAP</span><span>Gaussian Splatting</span><span>Depth Anything V2</span></div>
         </section>
 
-        <section className="w-full rounded-lg border border-slate-800 bg-[#101419] p-7 sm:p-9">
+        <section className="w-full rounded-lg border border-[#26364d] border-t-2 border-t-blue-500 bg-[#101a2a] p-7 shadow-[0_18px_55px_rgba(0,0,0,0.22)] sm:p-9">
           <div className="mb-8">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{isLogin ? "Account access" : "New account"}</p>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300">{isLogin ? "Account access" : "New account"}</p>
             <h2 className="text-2xl font-semibold tracking-tight text-white">{isLogin ? "Sign in" : "Create your account"}</h2>
             <p className="mt-2 text-sm leading-6 text-slate-400">{isLogin ? "Enter your account details to continue." : "Create an account to access the Forensiq workspace."}</p>
           </div>
@@ -81,7 +81,7 @@ const Auth: React.FC = () => {
               <label htmlFor="auth-password" className="mb-2 block text-sm font-medium text-slate-300">Password</label>
               <div className="relative">
                 <input id="auth-password" type={showPassword ? "text" : "password"} autoComplete={isLogin ? "current-password" : "new-password"} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" className={fieldClass + " pr-12"} />
-                <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute inset-y-0 right-0 flex items-center px-4 text-slate-500 transition-colors hover:text-slate-200">
+                <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute inset-y-0 right-0 flex items-center px-4 text-slate-500 transition-colors hover:text-blue-300">
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
@@ -90,7 +90,7 @@ const Auth: React.FC = () => {
 
             {error && <p role="alert" className="rounded-md border border-red-900/70 bg-red-950/30 px-4 py-3 text-sm text-red-300">{error}</p>}
 
-            <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-md bg-slate-200 px-4 py-3 text-sm font-semibold text-slate-950 transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-md border border-blue-500 bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:border-blue-400 hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60">
               {loading && <Loader2 size={17} className="animate-spin" />}
               {loading ? "Please wait..." : isLogin ? "Sign in" : "Create account"}
             </button>
@@ -98,7 +98,7 @@ const Auth: React.FC = () => {
 
           <div className="mt-7 border-t border-slate-800 pt-6 text-center text-sm text-slate-400">
             {isLogin ? "Don't have an account?" : "Already have an account?"}
-            <button type="button" onClick={() => navigate(isLogin ? "/auth?mode=signup" : "/auth?mode=login")} className="ml-2 font-medium text-slate-200 underline decoration-slate-600 underline-offset-4 hover:text-white">
+            <button type="button" onClick={() => navigate(isLogin ? "/auth?mode=signup" : "/auth?mode=login")} className="ml-2 font-semibold text-blue-300 underline decoration-blue-700 underline-offset-4 transition-colors hover:text-blue-200">
               {isLogin ? "Create account" : "Sign in"}
             </button>
           </div>
