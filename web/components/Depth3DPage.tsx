@@ -1,8 +1,8 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useLoader, useThree } from "@react-three/fiber";
 import { OrbitControls, Html } from "@react-three/drei";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
-import { useLoader } from "@react-three/fiber";
+import * as THREE from "three";
 import { ArrowLeft, CheckCircle2, Loader2, Play, AlertCircle } from "lucide-react";
 
 const API_BASE = (import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000").replace(/\/$/, "");
@@ -19,13 +19,28 @@ type DepthStatus = {
 
 const DepthCloud = ({ url }: { url: string }) => {
   const geometry = useLoader(PLYLoader, assetUrl(url));
-  const material = useMemo(() => {
-    geometry.computeBoundingBox();
+  const { camera } = useThree();
+  const controls = useThree((state) => state.controls);
+  useEffect(() => {
     geometry.computeBoundingSphere();
-    return geometry;
-  }, [geometry]);
+    const sphere = geometry.boundingSphere;
+    if (!sphere) return;
+    const center = sphere.center.clone();
+    center.y *= -1;
+    center.z *= -1;
+    const radius = Math.max(sphere.radius, 0.1);
+    const perspective = camera as THREE.PerspectiveCamera;
+    const distance = radius / Math.sin(THREE.MathUtils.degToRad(perspective.fov) / 2) * 1.25;
+    perspective.position.copy(center).add(new THREE.Vector3(0, 0, distance));
+    perspective.near = Math.max(distance / 10000, 0.001);
+    perspective.far = Math.max(distance + radius * 10, 1000);
+    perspective.lookAt(center);
+    perspective.updateProjectionMatrix();
+    const orbit = controls as { target: THREE.Vector3; update: () => void } | null;
+    if (orbit) { orbit.target.copy(center); orbit.update(); }
+  }, [camera, controls, geometry]);
   return (
-    <points geometry={material} rotation={[0, Math.PI, 0]}>
+    <points geometry={geometry} scale={[1, -1, -1]}>
       <pointsMaterial size={0.012} vertexColors sizeAttenuation />
     </points>
   );
