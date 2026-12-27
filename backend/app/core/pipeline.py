@@ -7,7 +7,6 @@ from app.core.logger import get_logger
 from app.utils.video import normalize_video
 from app.pipelines.sfm.run_sfm import run_colmap_sfm
 from app.pipelines.sfm.parse_output import build_scene_json
-from app.pipelines.sfm.train_gaussians import train_gaussian_splats
 from app.pipelines.detection.run_detection import run_detection_and_projection
 from app.pipelines.tracking.trajectories import associate_events_to_trajectories
 from app.pipelines.reasoning.timeline import generate_timeline
@@ -66,6 +65,8 @@ def run_pipeline(job_id: str, uid: str):
         update_stage(job_id, "GAUSSIAN_SPLATTING", uid)
         gaussian_path = job_dir / "results" / "gaussian" / "point_cloud.ply"
         try:
+            from app.pipelines.sfm.train_gaussians import train_gaussian_splats
+
             gaussian_result = train_gaussian_splats(
                 model_dir=best_model_dir,
                 image_dir=reconstruction_frames_dir,
