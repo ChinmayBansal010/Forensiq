@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect } from "react";
+import React, { useMemo, useEffect, useState } from "react";
 import { Canvas, useLoader } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
@@ -86,7 +86,9 @@ const GaussianSplatLayer = ({ url }: { url: string }) => {
 
     return () => {
       disposed = true;
-      void viewer.dispose();
+      void Promise.resolve(viewer.dispose()).catch((error: unknown) => {
+        console.error("Failed to dispose Gaussian Splat viewer:", error);
+      });
     };
   }, [url, viewer]);
 
@@ -176,17 +178,65 @@ interface SceneViewerProps {
   selectedTrajectoryId: string | null;
 }
 
+type SceneViewMode = "gaussian" | "colmap";
+
 const SceneViewer: React.FC<SceneViewerProps> = ({
   sceneData,
   trajectories,
   currentFrame,
 }) => {
   const gaussianUrl = sceneData.assets?.gaussian_splats;
+  const densePointCloudUrl = sceneData.assets?.dense_pointcloud;
+  const [viewMode, setViewMode] = useState<SceneViewMode>(
+    gaussianUrl ? "gaussian" : "colmap",
+  );
+
+  useEffect(() => {
+    if (gaussianUrl) {
+      setViewMode("gaussian");
+    }
+  }, [gaussianUrl]);
+
+  const hasColmapView = sceneData.points.length > 0 || Boolean(densePointCloudUrl);
 
   return (
-    <div className="w-full h-full">
+    <div className="relative w-full h-full">
+      {gaussianUrl && hasColmapView && (
+        <div className="absolute left-4 top-4 z-20 flex items-center gap-1 rounded-xl border border-slate-700/70 bg-slate-950/90 p-1 shadow-xl backdrop-blur">
+          <button
+            type="button"
+            onClick={() => setViewMode("gaussian")}
+            aria-pressed={viewMode === "gaussian"}
+            className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+              viewMode === "gaussian"
+                ? "bg-blue-600 text-white"
+                : "text-slate-300 hover:bg-slate-800"
+            }`}
+          >
+            Gaussian Splats
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("colmap")}
+            aria-pressed={viewMode === "colmap"}
+            className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+              viewMode === "colmap"
+                ? "bg-blue-600 text-white"
+                : "text-slate-300 hover:bg-slate-800"
+            }`}
+          >
+            COLMAP
+          </button>
+        </div>
+      )}
+
       <Canvas
-        gl={{ antialias: true }}
+        dpr={1}
+        gl={{
+          antialias: false,
+          alpha: false,
+          powerPreference: "low-power",
+        }}
         style={{ background: "#ffffff" }}
         camera={{
           position: [0, 0, 5],
@@ -206,15 +256,16 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
         />
 
         <ambientLight intensity={0.4} />
-        <directionalLight position={[5, 10, 5]} intensity={1.2} castShadow />
 
-        {gaussianUrl ? (
+        {viewMode === "gaussian" && gaussianUrl ? (
           <GaussianSplatLayer key={gaussianUrl} url={gaussianUrl} />
-        ) : sceneData.assets?.dense_pointcloud ? (
-          <DensePointCloud url={sceneData.assets.dense_pointcloud} />
-        ) : null}
+        ) : (
+          <>
+            {densePointCloudUrl && <DensePointCloud url={densePointCloudUrl} />}
+            <ScenePoints points={sceneData.points} />
+          </>
+        )}
 
-        <ScenePoints points={sceneData.points} />
         <CameraFrustums scene={sceneData} />
 
         <Trajectories
