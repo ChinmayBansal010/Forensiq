@@ -14,7 +14,6 @@ import {
   Headphones,
   Mail,
   Phone,
-  MapPin,
   Send,
   CheckCircle,
   Cpu,
@@ -604,7 +603,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
               <ContactInfoCard
                 icon={Mail}
                 title="Email Support"
-                info="forensiq@gmail.com"
+                info="chinmay8521@gmail.com"
                 subtitle="Response within 24 hours"
               />
 
@@ -613,13 +612,6 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                 title="Emergency Hotline"
                 info="+91 7011012512"
                 subtitle="Available 24/7 for critical cases"
-              />
-
-              <ContactInfoCard
-                icon={MapPin}
-                title="Headquarters"
-                info="Nimri Colony,Ashok Vihar, Phase-4"
-                subtitle="Delhi,India"
               />
 
               <div
@@ -652,81 +644,6 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-
-        {/* Creators Section */}
-        <div id="creators" className="max-w-7xl mx-auto px-6 py-32">
-          <div className="text-center mb-20">
-            <div
-              className="inline-flex items-center gap-2 mb-6 px-5 py-2.5 rounded-full relative overflow-hidden"
-              style={{
-                background:
-                  "linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%)",
-                border: "1px solid rgba(59, 130, 246, 0.3)",
-                boxShadow:
-                  "0 0 20px rgba(59, 130, 246, 0.2), inset 0 0 20px rgba(59, 130, 246, 0.05)",
-              }}
-            >
-              <Users size={14} className="text-blue-400" />
-              <span className="text-blue-400 text-xs font-bold uppercase tracking-widest">
-                Core Development Team
-              </span>
-            </div>
-
-            <h2
-              className="text-5xl md:text-6xl font-black text-white mb-6"
-              style={{
-                fontFamily: '"Orbitron", monospace',
-                textShadow:
-                  "0 0 30px rgba(59, 130, 246, 0.3), 0 0 60px rgba(139, 92, 246, 0.2)",
-              }}
-            >
-              THE <span className="text-blue-400">ARCHITECTS</span>
-            </h2>
-            <p className="text-slate-400 max-w-2xl mx-auto text-lg">
-              Elite engineers and designers behind Forensiq's neural
-              reconstruction engine
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-            <CreatorCard
-              name="Chinmay Bansal"
-              role="AI-ML Lead"
-              specialty="Neural Architecture"
-              avatar="CB"
-              image="/chinmay.jpg"
-              color="blue"
-              gradient="from-blue-500 to-cyan-500"
-            />
-            <CreatorCard
-              name="Daksh Lohchab"
-              role="Frontend Lead"
-              specialty="Interface Design"
-              avatar="DL"
-              image="/daksh.jpg"
-              color="violet"
-              gradient="from-violet-500 to-purple-500"
-            />
-            <CreatorCard
-              name="Moksh Kumar Gupta"
-              role="Design Lead"
-              specialty="Visual Systems"
-              avatar="MG"
-              image="/moksh.jpg"
-              color="pink"
-              gradient="from-pink-500 to-rose-500"
-            />
-            <CreatorCard
-              name="Shivam Bansal"
-              role="Backend Lead"
-              specialty="Core Infrastructure"
-              avatar="SB"
-              image="/shivam.jpg"
-              color="emerald"
-              gradient="from-emerald-500 to-teal-500"
-            />
           </div>
         </div>
 
