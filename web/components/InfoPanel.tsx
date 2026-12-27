@@ -55,7 +55,7 @@ const InfoPanel: React.FC<InfoPanelProps> = ({
                 <Info size={20} className="text-blue-400" />
               </div>
               <div>
-                <h2 className="font-black text-lg text-white" style={{ fontFamily: '"Space Grotesk", sans-serif' }}>
+                <h2 className="font-black text-lg text-white">
                   {trajectory.id}
                 </h2>
                 <p className="text-xs text-slate-400">Trajectory Details</p>
