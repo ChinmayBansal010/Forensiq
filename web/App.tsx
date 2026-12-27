@@ -14,6 +14,7 @@ import Auth from "./components/Auth";
 import Dashboard from "./components/Dashboard";
 import ProcessingView from "./components/ProcessingView";
 import ProjectViewer from "./components/ProjectViewer";
+import Depth3DPage from "./components/Depth3DPage";
 import Chatbot from "./components/Chatbot";
 
 import { auth } from "./firebase";
@@ -77,8 +78,19 @@ const ViewerPage = () => {
     <ProjectViewer
       jobId={jobId}
       onBack={() => navigate("/dashboard")}
+      onDepthClick={() => navigate(`/depth/${jobId}`)}
     />
   );
+};
+
+
+const DepthPage = () => {
+  const { jobId } = useParams<{ jobId: string }>();
+  const navigate = useNavigate();
+
+  if (!jobId) return <Navigate to="/dashboard" replace />;
+
+  return <Depth3DPage jobId={jobId} onBack={() => navigate(`/viewer/${jobId}`)} />;
 };
 
 /* ---------------------------------------
@@ -99,6 +111,7 @@ const App: React.FC = () => {
       {/* Navbar hidden only in immersive viewer */}
       <Routes>
         <Route path="/viewer/:jobId" element={null} />
+        <Route path="/depth/:jobId" element={null} />
         <Route
           path="*"
           element={
@@ -159,7 +172,16 @@ const App: React.FC = () => {
             }
           />
 
-          {/* FALLBACK */}
+          <Route
+            path="/depth/:jobId"
+            element={
+              <ProtectedRoute>
+                <DepthPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* FALLBACK */>
           <Route path="*" element={<Navigate to="/" replace />} />
 
         </Routes>
