@@ -35,15 +35,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
 
   return (
     <div className="min-h-screen bg-[#0a0e1a] relative overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          backgroundImage: "linear-gradient(rgba(148,163,184,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.035) 1px, transparent 1px)",
-          backgroundSize: "64px 64px",
-          maskImage: "linear-gradient(to bottom, black, transparent 75%)",
-        }}
-      />
+      <div aria-hidden="true" className="home-texture pointer-events-none absolute inset-0" />
 
       {/* Content */}
       <div className="relative z-10 pt-20">
@@ -177,7 +169,6 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
           <div className="text-center mb-16">
             <h2
               className="text-4xl font-black text-white mb-4"
-              style={{ fontFamily: '"Orbitron", monospace' }}
             >
               CONTACT <span className="text-blue-400">THE PROJECT</span>
             </h2>
@@ -195,7 +186,6 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
             >
               <h3
                 className="text-2xl font-bold text-white mb-6"
-                style={{ fontFamily: '"Rajdhani", sans-serif' }}
               >
                 Send a Message
               </h3>
@@ -321,23 +311,6 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
         </div>
       </div>
 
-      {/* Custom Animations */}
-      <style>{`
-        html {
-          scroll-behavior: smooth;
-          scroll-padding-top: 80px;
-        }
-        
-        @keyframes scanline {
-          0% { transform: translateY(0); }
-          100% { transform: translateY(100%); }
-        }
-        
-        @keyframes scan {
-          0% { transform: translateY(-100%); }
-          100% { transform: translateY(100%); }
-        }
-      `}</style>
     </div>
   );
 };
@@ -360,248 +333,3 @@ const FeatureCard: React.FC<FeatureCardProps> = ({ title, description, detail })
   </article>
 );
 
-interface ContactInfoCardProps {
-  icon: React.FC<any>;
-  title: string;
-  info: string;
-  subtitle: string;
-}
-
-const ContactInfoCard: React.FC<ContactInfoCardProps> = ({
-  icon: Icon,
-  title,
-  info,
-  subtitle,
-}) => (
-  <div
-    className="p-6 rounded-xl"
-    style={{
-      background:
-        "linear-gradient(135deg, rgba(15, 23, 42, 0.6) 0%, rgba(30, 41, 59, 0.4) 100%)",
-      border: "1px solid rgba(59, 130, 246, 0.2)",
-    }}
-  >
-    <div className="flex items-start gap-4">
-      <div
-        className="w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0"
-        style={{
-          background:
-            "linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(139, 92, 246, 0.2) 100%)",
-        }}
-      >
-        <Icon className="text-blue-400" size={24} />
-      </div>
-      <div>
-        <h4 className="text-white font-bold mb-1">{title}</h4>
-        <p className="text-blue-400 font-mono mb-1">{info}</p>
-        <p className="text-slate-500 text-sm">{subtitle}</p>
-      </div>
-    </div>
-  </div>
-);
-
-interface CreatorCardProps {
-  name: string;
-  role: string;
-  specialty: string;
-  avatar: string;
-  image?: string;
-  color: "blue" | "violet" | "pink" | "emerald";
-  gradient: string;
-}
-
-const CreatorCard: React.FC<CreatorCardProps> = ({
-  name,
-  role,
-  specialty,
-  avatar,
-  image,
-  color,
-  gradient,
-}) => {
-  const colorMap = {
-    blue: {
-      glow: "rgba(59, 130, 246, 0.4)",
-      text: "text-blue-400",
-      border: "rgba(59, 130, 246, 0.3)",
-      bg: "rgba(59, 130, 246, 0.1)",
-    },
-    violet: {
-      glow: "rgba(139, 92, 246, 0.4)",
-      text: "text-violet-400",
-      border: "rgba(139, 92, 246, 0.3)",
-      bg: "rgba(139, 92, 246, 0.1)",
-    },
-    pink: {
-      glow: "rgba(236, 72, 153, 0.4)",
-      text: "text-pink-400",
-      border: "rgba(236, 72, 153, 0.3)",
-      bg: "rgba(236, 72, 153, 0.1)",
-    },
-    emerald: {
-      glow: "rgba(16, 185, 129, 0.4)",
-      text: "text-emerald-400",
-      border: "rgba(16, 185, 129, 0.3)",
-      bg: "rgba(16, 185, 129, 0.1)",
-    },
-  }[color];
-
-  return (
-    <div
-      className="group relative rounded-2xl transition-all duration-500 hover:scale-105 cursor-pointer overflow-hidden"
-      style={{
-        background:
-          "linear-gradient(135deg, rgba(15, 23, 42, 0.8) 0%, rgba(30, 41, 59, 0.6) 100%)",
-        border: `1px solid ${colorMap.border}`,
-        boxShadow: `0 8px 32px rgba(0, 0, 0, 0.4)`,
-      }}
-    >
-      {/* Animated glow effect on hover */}
-      <div
-        className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 blur-xl"
-        style={{
-          background: `radial-gradient(circle at 50% 50%, ${colorMap.glow} 0%, transparent 70%)`,
-        }}
-      />
-
-      <div className="relative z-10 p-8">
-        {/* Avatar with geometric pattern */}
-        <div className="mb-6 relative">
-          <div
-            className={`w-48 h-48 mx-auto rounded-2xl relative overflow-hidden bg-gradient-to-br ${gradient} p-[2px] group-hover:scale-110 transition-transform duration-500`}
-            style={{
-              boxShadow: `0 0 40px ${colorMap.glow}`,
-            }}
-          >
-            <div
-              className="w-full h-full rounded-2xl flex items-center justify-center relative overflow-hidden"
-              style={{
-                background: image
-                  ? "#0a0e1a"
-                  : "linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.95) 100%)",
-              }}
-            >
-              {image ? (
-                // Display image if provided
-                <>
-                  <img
-                    src={image}
-                    alt={name}
-                    className="w-full h-full object-cover object-top"
-                    style={{
-                      objectPosition: "center top",
-                    }}
-                  />
-                  {/* Color overlay on image */}
-                  <div
-                    className="absolute inset-0 opacity-20 group-hover:opacity-40 transition-opacity duration-500 pointer-events-none"
-                    style={{
-                      background: `linear-gradient(135deg, ${colorMap.glow} 0%, transparent 100%)`,
-                    }}
-                  />
-                  {/* Scan line effect on image */}
-                  <div
-                    className="absolute inset-0 opacity-20 group-hover:opacity-40 pointer-events-none"
-                    style={{
-                      background: `linear-gradient(180deg, transparent 0%, ${colorMap.bg} 50%, transparent 100%)`,
-                      animation: "scan 3s linear infinite",
-                    }}
-                  />
-                </>
-              ) : (
-                // Fallback to initials if no image
-                <>
-                  {/* Geometric background pattern */}
-                  <div
-                    className="absolute inset-0 opacity-20"
-                    style={{
-                      backgroundImage: `
-                        linear-gradient(45deg, ${colorMap.bg} 25%, transparent 25%),
-                        linear-gradient(-45deg, ${colorMap.bg} 25%, transparent 25%),
-                        linear-gradient(45deg, transparent 75%, ${colorMap.bg} 75%),
-                        linear-gradient(-45deg, transparent 75%, ${colorMap.bg} 75%)
-                      `,
-                      backgroundSize: "20px 20px",
-                      backgroundPosition: "0 0, 0 10px, 10px -10px, -10px 0px",
-                    }}
-                  />
-
-                  {/* Avatar initials */}
-                  <span
-                    className={`text-4xl font-black ${colorMap.text} relative z-10`}
-                    style={{
-                      fontFamily: '"Orbitron", monospace',
-                      textShadow: `0 0 20px ${colorMap.glow}`,
-                    }}
-                  >
-                    {avatar}
-                  </span>
-
-                  {/* Scan line effect */}
-                  <div
-                    className="absolute inset-0 opacity-30 group-hover:animate-pulse"
-                    style={{
-                      background: `linear-gradient(180deg, transparent 0%, ${colorMap.bg} 50%, transparent 100%)`,
-                      animation: "scan 3s linear infinite",
-                    }}
-                  />
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Status indicator */}
-          <div
-            className="absolute -top-2 -right-2 w-6 h-6 rounded-full border-2 border-slate-900 flex items-center justify-center"
-            style={{
-              background: `linear-gradient(135deg, ${colorMap.glow} 0%, ${colorMap.border} 100%)`,
-              boxShadow: `0 0 15px ${colorMap.glow}`,
-            }}
-          >
-            <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-          </div>
-        </div>
-
-        {/* Info */}
-        <div className="text-center space-y-3">
-          <h3
-            className="text-xl font-black text-white"
-            style={{ fontFamily: '"Rajdhani", sans-serif' }}
-          >
-            {name}
-          </h3>
-
-          <div
-            className={`inline-block px-4 py-1.5 rounded-full text-xs font-bold ${colorMap.text} uppercase tracking-wider`}
-            style={{
-              background: colorMap.bg,
-              border: `1px solid ${colorMap.border}`,
-            }}
-          >
-            {role}
-          </div>
-
-          <p className="text-slate-400 text-sm font-mono">{specialty}</p>
-
-          {/* Tech indicator bars */}
-          <div className="flex gap-1 justify-center pt-2">
-            {[1, 2, 3, 4, 5].map((bar) => (
-              <div
-                key={bar}
-                className={`w-1 rounded-full transition-all duration-300 ${
-                  bar <= 4 ? "h-3" : "h-2"
-                }`}
-                style={{
-                  background:
-                    bar <= 4
-                      ? `linear-gradient(to top, ${colorMap.glow}, ${colorMap.border})`
-                      : colorMap.bg,
-                }}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
