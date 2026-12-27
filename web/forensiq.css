@@ -63,7 +63,7 @@ p { text-wrap: pretty; }
 }
 .dashboard-stats > div:nth-child(1) p:last-child { color: #dbeafe; }
 .dashboard-stats > div:nth-child(2) p:last-child { color: #93c5fd; }
-.dashboard-stats > div:nth-child(3) p:last-child { color: #67d5f5; }
+.dashboard-stats > div:nth-child(3) p:last-child { color: #60a5fa; }
 .dashboard-stats > div:nth-child(4) p:last-child { color: #fb8b9b; }
 
 @media (max-width: 767px) {
