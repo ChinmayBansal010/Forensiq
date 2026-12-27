@@ -47,38 +47,57 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
         setSelectedTrajectoryId(null);
 
         const controller = new AbortController();
-        const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+        let timeoutId: number | undefined;
+
+        const timeout = new Promise<never>((_, reject) => {
+          timeoutId = window.setTimeout(() => {
+            controller.abort();
+            reject(
+              new Error(
+                `Request timed out after 12 seconds: GET ${API_BASE}/results/${jobId}. Check that the backend is running and VITE_API_BASE points to it.`,
+              ),
+            );
+          }, 12000);
+        });
 
         try {
-          const res = await fetch(`${API_BASE}/results/${jobId}`, {
-            signal: controller.signal,
-          });
-          if (!res.ok) {
-            const detail = await res.text();
-            throw new Error(
-              `Failed to load reconstruction results (${res.status})${detail ? `: ${detail.slice(0, 240)}` : ""}`,
-            );
-          }
+          const request = (async () => {
+            const response = await fetch(`${API_BASE}/results/${jobId}`, {
+              signal: controller.signal,
+              headers: { Accept: "application/json" },
+            });
 
-          const data = await res.json();
+            if (!response.ok) {
+              const detail = await response.text().catch(() => "");
+              throw new Error(
+                `Backend returned HTTP ${response.status} for /results/${jobId}${detail ? `: ${detail.slice(0, 300)}` : ""}`,
+              );
+            }
+
+            const data = await response.json();
+            if (!data.scene || !Array.isArray(data.scene.frames) || data.scene.frames.length === 0) {
+              throw new Error(
+                "The backend response contains no reconstruction frames. Confirm that the job completed and results/scene.json contains frames.",
+              );
+            }
+            return data;
+          })();
+
+          const data = await Promise.race([request, timeout]);
           if (cancelled) return;
-
-          if (!data.scene || !Array.isArray(data.scene.frames) || data.scene.frames.length === 0) {
-            throw new Error("The backend returned no reconstruction frames. Check the job processing status and backend logs.");
-          }
 
           setSceneData(data.scene);
           setTrajectories(Array.isArray(data.trajectories) ? data.trajectories : []);
           setTimelineEvents(Array.isArray(data.timeline) ? data.timeline : []);
           setTotalFrames(data.scene.frames.length);
         } finally {
-          window.clearTimeout(timeoutId);
+          if (timeoutId !== undefined) window.clearTimeout(timeoutId);
         }
       } catch (e) {
         if (cancelled) return;
         const message =
-          e instanceof DOMException && e.name === "AbortError"
-            ? "The backend did not return reconstruction data within 60 seconds. Check that the backend is running and VITE_API_BASE points to it."
+          e instanceof TypeError
+            ? `Cannot connect to the backend at ${API_BASE}. Check the backend process, VITE_API_BASE, and CORS settings. Details: ${e.message}`
             : e instanceof Error
               ? e.message
               : "Unknown error occurred";
