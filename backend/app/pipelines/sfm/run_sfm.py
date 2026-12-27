@@ -30,7 +30,7 @@ def _resolve_colmap_executable() -> str:
     )
 
 
-def _get_option_namespace(colmap: str, command: str, candidates: list[str]) -> tuple[str, str]:
+def _get_command_help(colmap: str, command: str) -> str:
     result = subprocess.run(
         [colmap, command, "-h"],
         stdout=subprocess.PIPE,
@@ -39,19 +39,30 @@ def _get_option_namespace(colmap: str, command: str, candidates: list[str]) -> t
         check=False,
     )
     help_text = result.stdout or ""
+    if not help_text:
+        raise RuntimeError(f"Unable to read COLMAP help for command: {command}")
+    return help_text
 
-    for namespace in candidates:
-        if f"--{namespace}.use_gpu" in help_text:
-            return namespace, help_text
 
-    raise RuntimeError(
-        f"Unable to identify supported GPU option namespace for COLMAP {command}. "
-        f"Run '{colmap} {command} -h' and check the installed COLMAP version."
-    )
+def _find_option(help_text: str, candidates: list[str], required: bool = True) -> str | None:
+    for option in candidates:
+        if f"--{option}" in help_text:
+            return option
+    if required:
+        raise RuntimeError(
+            "Installed COLMAP does not expose any of these options: "
+            + ", ".join(f"--{option}" for option in candidates)
+        )
+    return None
+
+
+def _append_option(command: list[str], option: str | None, value: str) -> None:
+    if option is not None:
+        command.extend([f"--{option}", value])
 
 
 def _run_colmap(command: list[str], stage: str) -> None:
-    logger.info("Starting COLMAP %s", stage)
+    logger.info(f"Starting COLMAP {stage}")
     process = subprocess.Popen(
         command,
         stdout=subprocess.PIPE,
@@ -111,15 +122,61 @@ def run_colmap_sfm(
     sequential_overlap = os.getenv("COLMAP_SEQUENTIAL_OVERLAP", "10")
     num_threads = os.getenv("COLMAP_NUM_THREADS", "-1")
 
-    extraction_namespace, _ = _get_option_namespace(
-        colmap,
-        "feature_extractor",
-        ["FeatureExtraction", "SiftExtraction"],
+    extraction_help = _get_command_help(colmap, "feature_extractor")
+    matching_help = _get_command_help(colmap, "sequential_matcher")
+    mapper_help = _get_command_help(colmap, "mapper")
+
+    extraction_gpu_option = _find_option(
+        extraction_help,
+        ["FeatureExtraction.use_gpu", "SiftExtraction.use_gpu"],
     )
-    matching_namespace, matching_help = _get_option_namespace(
-        colmap,
-        "sequential_matcher",
-        ["FeatureMatching", "SiftMatching"],
+    extraction_gpu_index_option = _find_option(
+        extraction_help,
+        ["FeatureExtraction.gpu_index", "SiftExtraction.gpu_index"],
+        required=False,
+    )
+    extraction_size_option = _find_option(
+        extraction_help,
+        [
+            "FeatureExtraction.max_image_size",
+            "SiftExtraction.max_image_size",
+            "ImageReader.max_image_size",
+        ],
+        required=False,
+    )
+    extraction_features_option = _find_option(
+        extraction_help,
+        ["SiftExtraction.max_num_features", "FeatureExtraction.max_num_features"],
+    )
+    extraction_threads_option = _find_option(
+        extraction_help,
+        ["FeatureExtraction.num_threads", "SiftExtraction.num_threads"],
+        required=False,
+    )
+
+    matching_gpu_option = _find_option(
+        matching_help,
+        ["FeatureMatching.use_gpu", "SiftMatching.use_gpu"],
+    )
+    matching_gpu_index_option = _find_option(
+        matching_help,
+        ["FeatureMatching.gpu_index", "SiftMatching.gpu_index"],
+        required=False,
+    )
+    matching_limit_option = _find_option(
+        matching_help,
+        ["SiftMatching.max_num_matches", "FeatureMatching.max_num_matches"],
+        required=False,
+    )
+    guided_matching_option = _find_option(
+        matching_help,
+        ["SiftMatching.guided_matching", "FeatureMatching.guided_matching"],
+        required=False,
+    )
+    mapper_threads_option = _find_option(
+        mapper_help,
+        ["Mapper.num_threads"],
+        required=False,
     )
 
     feature_command = [
@@ -128,16 +185,13 @@ def run_colmap_sfm(
         "--database_path", str(database_path),
         "--image_path", str(image_dir),
         "--ImageReader.single_camera", "1",
-        f"--{extraction_namespace}.max_image_size", max_image_size,
-        "--SiftExtraction.max_num_features", max_features,
-        f"--{extraction_namespace}.num_threads", num_threads,
-        f"--{extraction_namespace}.use_gpu", "1" if use_gpu else "0",
+        f"--{extraction_gpu_option}", "1" if use_gpu else "0",
     ]
-
+    _append_option(feature_command, extraction_size_option, max_image_size)
+    _append_option(feature_command, extraction_features_option, max_features)
+    _append_option(feature_command, extraction_threads_option, num_threads)
     if use_gpu:
-        feature_command.extend([
-            f"--{extraction_namespace}.gpu_index", gpu_index,
-        ])
+        _append_option(feature_command, extraction_gpu_index_option, gpu_index)
 
     _run_colmap(feature_command, "feature extraction")
 
@@ -146,19 +200,12 @@ def run_colmap_sfm(
         "sequential_matcher",
         "--database_path", str(database_path),
         "--SequentialMatching.overlap", sequential_overlap,
-        f"--{matching_namespace}.use_gpu", "1" if use_gpu else "0",
-        f"--{matching_namespace}.max_num_matches", "32768",
+        f"--{matching_gpu_option}", "1" if use_gpu else "0",
     ]
-
+    _append_option(matching_command, matching_limit_option, "32768")
     if use_gpu:
-        matching_command.extend([
-            f"--{matching_namespace}.gpu_index", gpu_index,
-        ])
-
-    if "--SiftMatching.guided_matching" in matching_help:
-        matching_command.extend([
-            "--SiftMatching.guided_matching", "1",
-        ])
+        _append_option(matching_command, matching_gpu_index_option, gpu_index)
+    _append_option(matching_command, guided_matching_option, "1")
 
     _run_colmap(matching_command, "sequential matching")
 
@@ -168,14 +215,14 @@ def run_colmap_sfm(
         "--database_path", str(database_path),
         "--image_path", str(image_dir),
         "--output_path", str(sparse_dir),
-        "--Mapper.num_threads", num_threads,
     ]
+    _append_option(mapper_command, mapper_threads_option, num_threads)
 
     _run_colmap(mapper_command, "mapper")
 
     logger.info("COLMAP SfM completed successfully")
 
     best_model = select_best_model(sparse_dir)
-    logger.info("Selected sparse model: %s", best_model.name)
+    logger.info(f"Selected sparse model: {best_model.name}")
 
     return best_model
