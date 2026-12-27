@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import depth, jobs, results, upload
+from app.api import chat, depth, jobs, results, upload
 from app.core.logger import get_logger
 
 
@@ -88,6 +88,7 @@ async def handle_unexpected_error(request: Request, error: Exception):
 
 
 app.include_router(upload.router, prefix="/upload", tags=["Upload"])
+app.include_router(chat.router, prefix="/chat", tags=["Assistant"])
 app.include_router(results.router, prefix="/results", tags=["Results"])
 app.include_router(depth.router, prefix="/depth", tags=["Depth 3D"])
 app.include_router(jobs.router, prefix="/jobs", tags=["Jobs"])
