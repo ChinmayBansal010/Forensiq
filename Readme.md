@@ -237,7 +237,7 @@ The web client optionally uses Firebase App Check with reCAPTCHA Enterprise. Reg
 Deploy the repository's Firestore rules with:
 
 ```bash
-firebase deploy --only firestore:rules
+firebase deploy --only firestore:rules --project <firebase-project-id>
 ```
 
 Those rules allow users to read only their own job documents; browser-side create, update, and delete operations are denied. The backend uses the Firebase Admin SDK for those operations.
