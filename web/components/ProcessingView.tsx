@@ -117,13 +117,9 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
           animate={{ opacity: 1, y: 0 }}
           className="text-center mb-12"
         >
-          <motion.div
-            className="inline-flex items-center justify-center w-20 h-20 mb-6 rounded-full bg-blue-600 shadow-2xl"
-            animate={{ rotate: 360 }}
-            transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-          >
-            <Sparkles className="w-10 h-10 text-white" />
-          </motion.div>
+          <div className="inline-flex items-center justify-center w-14 h-14 mb-6 rounded-lg border border-blue-500/40 bg-blue-950/70">
+            <Layers className="w-7 h-7 text-blue-300" />
+          </div>
           
           <h1 className="text-4xl md:text-5xl font-black text-white mb-3 text-blue-300" style={{ fontFamily: '"Orbitron", monospace' }}>
             Processing Reconstruction
@@ -155,12 +151,7 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
                 animate={{ width: `${progress}%` }}
                 transition={{ duration: 0.8, ease: "easeOut" }}
               />
-              <motion.div
-                className="absolute inset-y-0 left-0 bg-gradient-to-r from-transparent via-white/30 to-transparent"
-                style={{ width: `${progress}%` }}
-                animate={{ x: ['-100%', '200%'] }}
-                transition={{ duration: 1.5, repeat: Infinity, ease: "linear" }}
-              />
+
             </div>
 
             <div className="mt-4 flex items-center gap-2 text-sm">
@@ -315,9 +306,6 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
 
       </div>
 
-      {/* Custom Fonts */}
-      <style>{`
-        `}</style>
     </div>
   );
 };
