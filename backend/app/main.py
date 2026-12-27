@@ -12,7 +12,8 @@ from app.core.logger import get_logger
 logger = get_logger()
 
 default_origins = [
-    "https://forensiq-steel.vercel.app",
+    "https://forensiq-chinmay-bansals-projects.vercel.app",
+    "https://forensiq-git-main-chinmay-bansals-projects.vercel.app",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:3000",
