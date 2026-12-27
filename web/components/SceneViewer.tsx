@@ -228,6 +228,7 @@ interface SceneViewerProps {
   trajectories: Trajectory[];
   currentFrame: number;
   selectedTrajectoryId: string | null;
+  onDepthClick: () => void;
 }
 
 type SceneViewMode = "gaussian" | "colmap";
@@ -236,6 +237,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
   sceneData,
   trajectories,
   currentFrame,
+  onDepthClick,
 }) => {
   const gaussianUrl = sceneData.assets?.gaussian_splats;
   const densePointCloudUrl = sceneData.assets?.dense_pointcloud;
@@ -262,8 +264,8 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
 
   return (
     <div className="relative h-full min-h-0 w-full min-w-0 overflow-hidden">
-      {gaussianUrl && hasColmapView && (
-        <div className="absolute left-4 top-4 z-20 flex items-center gap-1 rounded-xl border border-slate-700/70 bg-slate-950/90 p-1 shadow-xl backdrop-blur">
+      <div className="absolute left-4 top-4 z-20 flex items-center gap-1 rounded-xl border border-slate-700/70 bg-slate-950/90 p-1 shadow-xl backdrop-blur">
+        {gaussianUrl && (
           <button
             type="button"
             onClick={() => setViewMode("gaussian")}
@@ -276,6 +278,8 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
           >
             Gaussian Splats
           </button>
+        )}
+        {hasColmapView && (
           <button
             type="button"
             onClick={() => setViewMode("colmap")}
@@ -288,8 +292,15 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
           >
             COLMAP
           </button>
-        </div>
-      )}
+        )}
+        <button
+          type="button"
+          onClick={onDepthClick}
+          className="rounded-lg px-3 py-2 text-xs font-semibold text-cyan-300 transition-colors hover:bg-slate-800"
+        >
+          Depth 3D
+        </button>
+      </div>
 
       {gaussianError && viewMode === "colmap" && (
         <div className="absolute bottom-4 left-4 z-20 max-w-xl rounded-lg border border-amber-500/40 bg-slate-950/90 px-3 py-2 text-xs text-amber-200 shadow-lg">
