@@ -72,9 +72,10 @@ def build_depth_output(model_dir: Path, image_dir: Path, output_dir: Path) -> di
             image_path = image_dir / image.name
             if not image_path.is_file():
                 continue
-            rgb = cv2.cvtColor(cv2.imread(str(image_path)), cv2.COLOR_BGR2RGB)
-            if rgb is None:
+            source_image = cv2.imread(str(image_path))
+            if source_image is None:
                 continue
+            rgb = cv2.cvtColor(source_image, cv2.COLOR_BGR2RGB)
             height, width = rgb.shape[:2]
             pil_image = Image.fromarray(rgb)
             inputs = processor(images=pil_image, return_tensors="pt").to(device)
@@ -96,11 +97,6 @@ def build_depth_output(model_dir: Path, image_dir: Path, output_dir: Path) -> di
 
             sampled_depth = []
             sampled_z = []
-            for point2d in image.xys:
-                x, y = np.rint(point2d).astype(int)
-                if not (0 <= x < width and 0 <= y < height):
-                    continue
-                point_id = image.point3D_ids[len(sampled_z)] if False else None
             for point2d, point_id in zip(image.xys, image.point3D_ids):
                 if point_id == -1 or point_id not in points3d:
                     continue
@@ -125,7 +121,7 @@ def build_depth_output(model_dir: Path, image_dir: Path, output_dir: Path) -> di
             normalized = cv2.normalize(prediction, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
             cv2.imwrite(str(depth_dir / f"{Path(image.name).stem}.png"), normalized)
 
-            stride = max(1, int(max(width, height) / 320))
+            stride = max(1, int(max(width, height) / 192))
             ys, xs = np.mgrid[0:height:stride, 0:width:stride]
             z = metric_depth[::stride, ::stride]
             x_cam = (xs - cx) * z / fx
