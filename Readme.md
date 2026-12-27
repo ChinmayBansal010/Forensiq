@@ -214,6 +214,43 @@ npm run dev
 
 ---
 
+
+### API security configuration
+
+The backend now requires Firebase ID tokens for job upload, retry, deletion, result, depth, asset, and assistant requests. Job access is checked against the authenticated user's UID. Files are served through the authenticated API; the local jobs directory is not exposed as a public static path.
+
+Configure the backend environment before deploying:
+
+```env
+DATA_ROOT=/data
+MAX_UPLOAD_BYTES=524288000
+CORS_ORIGINS=https://forensiq-chinmay-bansals-projects.vercel.app,https://forensiq-git-main-chinmay-bansals-projects.vercel.app
+APP_CHECK_REQUIRED=false
+ANTHROPIC_API_KEY=YOUR_SERVER_SIDE_ANTHROPIC_API_KEY
+ANTHROPIC_MODEL=claude-sonnet-4-20250514
+```
+
+Keep `ANTHROPIC_API_KEY` on the backend only. Never add it to a `VITE_*` variable or commit it to the repository.
+
+The web client optionally uses Firebase App Check with reCAPTCHA Enterprise. Register the web app in Firebase Console, configure the matching site key as `VITE_FIREBASE_APPCHECK_SITE_KEY` in the frontend environment, and deploy the frontend. Once valid tokens are being sent, set `APP_CHECK_REQUIRED=true` in the backend environment. Register and enforce App Check for the Firebase services used by the project after checking the Firebase Console metrics.
+
+Deploy the repository's Firestore rules with:
+
+```bash
+firebase deploy --only firestore:rules
+```
+
+Those rules allow users to read only their own job documents; browser-side create, update, and delete operations are denied. The backend uses the Firebase Admin SDK for those operations.
+
+The in-memory API rate limiter is per backend process. It provides a basic per-user request limit for a single instance; use a shared store such as Redis before running multiple workers or replicas.
+
+### Public pages
+
+- `/privacy` — describes the data flows implemented by the current application.
+- `/terms` — describes permitted use and the limitations of reconstruction outputs.
+
+The project repository does not identify a registered business entity, registered address, legal jurisdiction, statutory grievance officer, or fixed response time. Confirm those details with the operator before treating the notices as final legal terms for a commercial deployment. The current application has no checkout, subscription, refund, or cancellation workflow.
+
 ## 🧩 Future Enhancements
 
 - Multi-camera scene fusion
