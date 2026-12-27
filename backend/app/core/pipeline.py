@@ -79,7 +79,7 @@ def run_pipeline(job_id: str, uid: str):
             with open(scene_path, "w", encoding="utf-8") as file:
                 json.dump(scene, file, indent=2)
             logger.info(
-                "Gaussian Splatting completed for job %s: %s",
+                "Gaussian Splatting completed for job {}: {}",
                 job_id,
                 gaussian_result,
             )
