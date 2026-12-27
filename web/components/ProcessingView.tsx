@@ -17,6 +17,7 @@ import {
 import { doc, onSnapshot } from "firebase/firestore";
 import { db, auth } from "../firebase";
 import { PIPELINE_STAGES, stageProgress } from "../pipelineStages";
+import { authenticatedFetch } from "../services/api";
 
 interface ProcessingViewProps {
   jobId: string;
@@ -255,16 +256,25 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     onClick={async () => {
-                      const token = await auth.currentUser?.getIdToken();
-                      await fetch(
-                        `${import.meta.env.VITE_API_BASE}/jobs/${jobId}/retry`,
-                        {
+                      try {
+                        const response = await authenticatedFetch(`/jobs/${jobId}/retry`, {
                           method: "POST",
-                          headers: {
-                            Authorization: `Bearer ${token}`,
-                          },
+                        });
+                        if (!response.ok) {
+                          const result = await response.json().catch(() => ({}));
+                          throw new Error(result.detail || "The reconstruction could not be restarted.");
                         }
-                      );
+                        setError(null);
+                        setStatus("PENDING");
+                        setStage("UPLOAD");
+                        setLogs([]);
+                      } catch (retryError) {
+                        setError(
+                          retryError instanceof Error
+                            ? retryError.message
+                            : "The reconstruction could not be restarted.",
+                        );
+                      }
                     }}
                     className="mt-4 px-6 py-2.5 bg-red-500 hover:bg-red-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-red-500/30"
                   >
