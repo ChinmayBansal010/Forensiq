@@ -215,7 +215,7 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
 
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("wb") as file:
-        file.write(("\\n".join(header) + "\\n").encode("ascii"))
+        file.write(("\n".join(header) + "\n").encode("ascii"))
         columns.tofile(file)
 
     return len(columns)
