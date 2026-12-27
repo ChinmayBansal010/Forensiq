@@ -5,7 +5,7 @@ import TimelineSlider from "./TimelineSlider";
 import EventList from "./EventList";
 import InfoPanel from "./InfoPanel";
 import { SceneData, Trajectory, TimelineEvent } from "../types";
-import { Loader2, AlertCircle, ArrowLeft, Info, Eye, EyeOff, Layers } from "lucide-react";
+import { AlertCircle, ArrowLeft, Info, Eye, EyeOff, Layers } from "lucide-react";
 
 interface ProjectViewerProps {
   jobId: string;
@@ -141,15 +141,16 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
   // Loading UI
   if (loading) {
     return (
-      <div className="w-full h-full min-h-screen bg-slate-950 flex flex-col items-center justify-center text-white">
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-        >
-          <Loader2 className="w-16 h-16 text-blue-400 mb-4" />
-        </motion.div>
-        <h2 className="text-2xl font-bold mb-2">Loading Reconstruction</h2>
-        <p className="text-slate-400 text-sm">Connecting to reconstruction data...</p>
+      <div
+        className="fixed inset-0 z-[100] flex min-h-screen w-screen flex-col items-center justify-center overflow-hidden bg-[#0b1220] text-white"
+        style={{ background: "#0b1220", backgroundImage: "none" }}
+      >
+        <div
+          aria-hidden="true"
+          className="mb-5 h-9 w-9 animate-spin rounded-full border-[3px] border-slate-700 border-t-blue-400"
+        />
+        <h2 className="mb-2 text-xl font-semibold tracking-tight">Loading reconstruction</h2>
+        <p className="text-sm text-slate-400">Connecting to reconstruction data...</p>
       </div>
     );
   }
