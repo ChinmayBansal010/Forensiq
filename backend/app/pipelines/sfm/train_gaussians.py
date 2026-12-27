@@ -32,11 +32,11 @@ def _camera_parameters(camera):
     elif model == "SIMPLE_RADIAL":
         fx = fy = params[0]
         cx, cy = params[1:3]
-        distortion = np.asarray([params[3]], dtype=np.float64)
+        distortion = np.asarray([params[3], 0.0, 0.0, 0.0], dtype=np.float64)
     elif model == "RADIAL":
         fx = fy = params[0]
         cx, cy = params[1:3]
-        distortion = np.asarray(params[3:5], dtype=np.float64)
+        distortion = np.asarray([params[3], params[4], 0.0, 0.0], dtype=np.float64)
     elif model == "OPENCV":
         fx, fy, cx, cy = params[:4]
         distortion = np.asarray(params[4:8], dtype=np.float64)
@@ -210,6 +210,8 @@ def _write_gaussian_ply(path, params):
         file.write("\n".join(header) + "\n")
         np.savetxt(file, columns, fmt="%.7g")
 
+    return len(columns)
+
 
 def train_gaussian_splats(
     model_dir: Path,
@@ -230,6 +232,10 @@ def train_gaussian_splats(
     max_gaussians = int(os.getenv("GSPLAT_MAX_GAUSSIANS", "120000"))
     max_steps = int(os.getenv("GSPLAT_MAX_STEPS", "7000"))
     max_image_size = int(os.getenv("GSPLAT_MAX_IMAGE_SIZE", "960"))
+    if max_steps < 1:
+        raise ValueError("GSPLAT_MAX_STEPS must be greater than zero.")
+    if max_image_size < 64:
+        raise ValueError("GSPLAT_MAX_IMAGE_SIZE must be at least 64.")
 
     means, initial_colors, initial_scales = _initial_gaussians(
         points,
@@ -391,13 +397,13 @@ def train_gaussian_splats(
             )
 
     torch.cuda.synchronize()
-    _write_gaussian_ply(output_path, params)
+    exported_count = _write_gaussian_ply(output_path, params)
 
     result = {
         "iterations": max_steps,
         "training_images": len(training_views),
         "gaussian_count": int(len(params["means"])),
-        "exported_gaussian_count": sum(1 for _ in output_path.open("r", encoding="ascii") if False),
+        "exported_gaussian_count": exported_count,
         "final_loss": last_loss,
         "model": str(output_path),
     }
