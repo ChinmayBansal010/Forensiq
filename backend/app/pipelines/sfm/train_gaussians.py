@@ -323,7 +323,7 @@ def train_gaussian_splats(
 
     max_points = int(os.getenv("GSPLAT_MAX_INITIAL_GAUSSIANS", "50000"))
     max_gaussians = int(os.getenv("GSPLAT_MAX_GAUSSIANS", "120000"))
-    max_steps = int(os.getenv("GSPLAT_MAX_STEPS", "6000"))
+    max_steps = int(os.getenv("GSPLAT_MAX_STEPS", "7000"))
     max_image_size = int(os.getenv("GSPLAT_MAX_IMAGE_SIZE", "896"))
     if max_steps < 1:
         raise ValueError("GSPLAT_MAX_STEPS must be greater than zero.")
