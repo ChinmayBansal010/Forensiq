@@ -1,4 +1,3 @@
-import os
 import shutil
 from pathlib import Path
 
@@ -25,19 +24,18 @@ def select_reconstruction_frames(
         raise ValueError("max_frames must be at least 20")
 
     image_paths = sorted(
-        path for path in image_dir.iterdir()
-        if path.is_file() and path.suffix.lower() in {".jpg", ".jpeg", ".png"}
+        path for path in image_dir.glob("*.jpg")
+        if path.is_file()
     )
 
     if len(image_paths) < 20:
         raise RuntimeError(
-            f"Too few extracted frames for reconstruction: {len(image_paths)}"
+            f"Too few extracted JPG frames for reconstruction: {len(image_paths)}"
         )
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    for existing in output_dir.iterdir():
-        if existing.is_file() and existing.suffix.lower() in {".jpg", ".jpeg", ".png"}:
-            existing.unlink()
+    for existing in output_dir.glob("*.jpg"):
+        existing.unlink()
 
     frame_step = max(int(round(source_fps / target_fps)), 1)
     sampled_paths = image_paths[::frame_step][:max_frames]
@@ -68,9 +66,8 @@ def select_reconstruction_frames(
             f"Too few usable reconstruction frames after sampling: {len(selected_paths)}"
         )
 
-    for index, source_path in enumerate(selected_paths):
-        destination = output_dir / f"frame_{index:05d}{source_path.suffix.lower()}"
-        shutil.copy2(source_path, destination)
+    for source_path in selected_paths:
+        shutil.copy2(source_path, output_dir / source_path.name)
 
     logger.info(
         "Selected %s reconstruction frames from %s extracted frames "
