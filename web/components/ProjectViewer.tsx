@@ -202,10 +202,8 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
     <div className="relative w-full h-screen overflow-hidden bg-black">
       
       {/* Top Bar */}
-      <motion.div
-        initial={{ y: -100 }}
-        animate={{ y: 0 }}
-        className="absolute top-0 left-0 right-0 h-16 bg-gradient-to-b from-slate-900/95 to-slate-900/80 backdrop-blur-xl border-b border-slate-700/50 z-40 flex items-center justify-between px-6"
+      <div
+        className="absolute top-0 left-0 right-0 h-16 bg-slate-900/95 border-b border-slate-700/50 z-40 flex items-center justify-between px-6"
       >
         <div className="flex items-center gap-4">
           <motion.button
@@ -242,7 +240,7 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
             label="Events"
           />
         </div>
-      </motion.div>
+      </div>
 
       {/* Main Content */}
       <div className="absolute inset-x-0 top-16 bottom-0 flex min-h-0">
