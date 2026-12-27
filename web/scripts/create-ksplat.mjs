@@ -9,7 +9,7 @@ if (!inputPath || !outputPath) {
   throw new Error("Usage: node create-ksplat.mjs <input.ply> <output.ksplat> [compression=1] [alphaThreshold=1]");
 }
 
-const compressionLevel = Number(compressionArg ?? 1);
+const compressionLevel = Number(compressionArg ?? 0);
 const alphaRemovalThreshold = Number(alphaArg ?? 1);
 
 if (![0, 1, 2].includes(compressionLevel)) {
@@ -34,13 +34,13 @@ if (!header.includes("format binary_little_endian 1.0")) {
   throw new Error("Gaussian PLY must use binary_little_endian encoding.");
 }
 
-const vertexMatch = header.match(/element vertex (\\d+)/);
+const vertexMatch = header.match(/element vertex (\d+)/);
 if (!vertexMatch) {
   throw new Error("Input PLY header has no vertex count.");
 }
 const vertexCount = Number(vertexMatch[1]);
 const propertyLines = header
-  .split(/\\r?\\n/)
+  .split(/\r?\n/)
   .filter((line) => line.startsWith("property "));
 if (propertyLines.length !== 17) {
   throw new Error(`Expected 17 Gaussian properties, found ${propertyLines.length}.`);
