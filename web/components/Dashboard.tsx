@@ -247,7 +247,6 @@ const Dashboard: React.FC = () => {
     <div className="min-h-screen bg-black text-slate-200 relative overflow-hidden">
       {/* Cyberpunk Grid Background */}
       <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_80%_50%_at_50%_0%,#000_70%,transparent_110%)] opacity-30" />
       </div>
 
       {/* Main workspace */}
@@ -280,20 +279,12 @@ const Dashboard: React.FC = () => {
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.4 }}
-              whileHover={{
-                scale: 1.05,
-                boxShadow: "0 0 30px rgba(59, 130, 246, 0.5)",
-              }}
-              whileTap={{ scale: 0.95 }}
+              whileHover={{ backgroundColor: "#2563eb" }}
+              whileTap={{ scale: 0.99 }}
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
               className="group inline-flex items-center rounded-md border border-blue-400/40 bg-blue-600 px-6 py-3 text-sm font-semibold tracking-wide text-white transition-colors hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <motion.div
-                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent"
-                animate={{ x: ["-200%", "200%"] }}
-                transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-              />
               <div className="relative flex items-center gap-3">
                 {uploading ? (
                   <Loader2 className="animate-spin" size={24} />
@@ -303,7 +294,7 @@ const Dashboard: React.FC = () => {
                     className="group-hover:rotate-90 transition-transform duration-300"
                   />
                 )}
-                <span className="text-lg">NEW OPERATION</span>
+                <span>New operation</span>
               </div>
             </motion.button>
           </div>
@@ -345,11 +336,6 @@ const Dashboard: React.FC = () => {
               onDrop={handleDrop}
               onClick={() => !uploading && fileInputRef.current?.click()}
             >
-              {/* Animated Border Glow */}
-              <div className="absolute inset-0 rounded-3xl opacity-0 hover:opacity-100 transition-opacity duration-500 pointer-events-none">
-                <div className="absolute inset-[-2px] bg-gradient-to-r from-blue-500 via-cyan-500 to-blue-500 rounded-3xl blur-md animate-pulse" />
-              </div>
-
               <input
                 type="file"
                 ref={fileInputRef}
@@ -388,7 +374,6 @@ const Dashboard: React.FC = () => {
                 }
                 className="mb-6 flex h-14 w-14 items-center justify-center rounded-lg border border-blue-500/50 bg-[#102b4c]"
               >
-                <div className="absolute inset-0 bg-gradient-to-r from-blue-500/0 via-cyan-500/20 to-blue-500/0 rounded-3xl animate-pulse" />
                 <UploadCloud
                   size={27}
                   className="relative z-10 text-blue-300"
@@ -396,8 +381,7 @@ const Dashboard: React.FC = () => {
               </motion.div>
 
               <h2
-                className="text-3xl font-black text-white mb-3"
-                style={{ fontFamily: '"Orbitron", monospace' }}
+                className="mb-3 text-2xl font-semibold tracking-tight text-white"
               >
                 {uploading ? "UPLOADING..." : "UPLOAD FOOTAGE"}
               </h2>
@@ -420,15 +404,6 @@ const Dashboard: React.FC = () => {
                       initial={{ width: "0%" }}
                       animate={{ width: "100%" }}
                       transition={{ duration: 3, ease: "easeInOut" }}
-                    />
-                    <motion.div
-                      className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent"
-                      animate={{ x: ["-100%", "200%"] }}
-                      transition={{
-                        duration: 1.5,
-                        repeat: Infinity,
-                        ease: "linear",
-                      }}
                     />
                   </div>
                   <div className="flex items-center justify-center gap-2 mt-4">
