@@ -5,14 +5,14 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background: #080f0c;
-  color: #e4eee4;
+  background: #080d18;
+  color: #e8efff;
 }
 
 html, body, #root {
   min-height: 100%;
   margin: 0;
-  background: #080f0c;
+  background: #080d18;
 }
 
 body { font-family: inherit; }
@@ -20,11 +20,11 @@ button, a, input, textarea, select { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 
 :focus-visible {
-  outline: 2px solid #65d7a6;
+  outline: 2px solid #60a5fa;
   outline-offset: 3px;
 }
 
-::selection { color: #fff; background: #16875a; }
+::selection { color: #fff; background: #2563eb; }
 
 h1, h2, h3, h4, h5, h6 {
   font-family: inherit;
@@ -35,41 +35,41 @@ h1, h2, h3, h4, h5, h6 {
 p { text-wrap: pretty; }
 
 .home-texture {
-  background-image: radial-gradient(rgba(113, 183, 133, 0.10) 0.65px, transparent 0.65px);
+  background-image: radial-gradient(rgba(96, 165, 250, 0.10) 0.65px, transparent 0.65px);
   background-size: 6px 6px;
   opacity: 0.16;
   mask-image: linear-gradient(to bottom, black, transparent 78%);
 }
 
 .dashboard-upload-panel {
-  background-color: #101d14;
-  border-color: #304b38;
+  background-color: rgba(17, 29, 51, 0.78);
+  border-color: #263b5d;
   color: #e8f1ff;
   transition: background-color 160ms ease, border-color 160ms ease;
 }
 .dashboard-upload-panel:hover {
-  background-color: #17291b;
-  border-color: #65d7a6;
+  background-color: rgba(27, 49, 82, 0.88);
+  border-color: #60a5fa;
 }
 
 .dashboard-stats {
-  background: #101b14;
-  border-color: #294638;
+  background: rgba(16, 26, 45, 0.72);
+  border-color: #263b5d;
 }
 .dashboard-stats > div { min-width: 0; }
 .dashboard-stats > div + div {
-  border-left: 1px solid #2b4032;
+  border-left: 1px solid #263b5d;
   padding-left: 1.25rem;
 }
 .dashboard-stats > div:nth-child(1) p:last-child { color: #dbeafe; }
-.dashboard-stats > div:nth-child(2) p:last-child { color: #5ee0b4; }
+.dashboard-stats > div:nth-child(2) p:last-child { color: #93c5fd; }
 .dashboard-stats > div:nth-child(3) p:last-child { color: #67d5f5; }
 .dashboard-stats > div:nth-child(4) p:last-child { color: #fb8b9b; }
 
 @media (max-width: 767px) {
   .dashboard-stats > div:nth-child(odd) { border-left: 0; padding-left: 0; }
   .dashboard-stats > div:nth-child(n+3) {
-    border-top: 1px solid #2b4032;
+    border-top: 1px solid #263b5d;
     padding-top: 0.9rem;
   }
 }
