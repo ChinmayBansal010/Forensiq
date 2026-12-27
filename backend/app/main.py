@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api import upload, status, results
+from app.api import upload, status, results, depth
 from app.core.logger import get_logger
 from fastapi.staticfiles import StaticFiles
 from app.core.config import DATA_ROOT
@@ -36,6 +36,7 @@ app.add_middleware(
 app.include_router(upload.router, prefix="/upload", tags=["Upload"])
 app.include_router(status.router, prefix="/status", tags=["Status"])
 app.include_router(results.router, prefix="/results", tags=["Results"])
+app.include_router(depth.router, prefix="/depth", tags=["Depth 3D"])
 
 @app.get("/")
 def health_check():
