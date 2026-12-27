@@ -213,6 +213,53 @@ def _write_gaussian_ply(path, params):
     return len(columns)
 
 
+def _validate_gaussian_ply(path: Path, expected_count: int) -> int:
+    if not path.is_file() or path.stat().st_size == 0:
+        raise RuntimeError(f"Gaussian PLY export is missing or empty: {path}")
+
+    vertex_count = None
+    property_count = 0
+    header_complete = False
+
+    with path.open("r", encoding="ascii") as file:
+        if file.readline().strip() != "ply":
+            raise RuntimeError("Gaussian export is not a valid PLY file.")
+
+        for line in file:
+            line = line.strip()
+            if line.startswith("element vertex "):
+                vertex_count = int(line.split()[-1])
+            elif line.startswith("property "):
+                property_count += 1
+            elif line == "end_header":
+                header_complete = True
+                break
+
+        if not header_complete or vertex_count is None:
+            raise RuntimeError("Gaussian PLY header is incomplete.")
+        if vertex_count <= 0 or vertex_count != expected_count:
+            raise RuntimeError(
+                f"Gaussian PLY vertex count mismatch: header={vertex_count}, "
+                f"expected={expected_count}"
+            )
+        if property_count != 17:
+            raise RuntimeError(
+                f"Gaussian PLY has {property_count} properties; expected 17."
+            )
+
+        first_vertex = file.readline().strip().split()
+        if len(first_vertex) != property_count:
+            raise RuntimeError("Gaussian PLY vertex data does not match its header.")
+        try:
+            first_values = np.asarray(first_vertex, dtype=np.float64)
+        except ValueError as error:
+            raise RuntimeError("Gaussian PLY contains non-numeric vertex data.") from error
+        if not np.isfinite(first_values).all():
+            raise RuntimeError("Gaussian PLY contains non-finite vertex data.")
+
+    return vertex_count
+
+
 def train_gaussian_splats(
     model_dir: Path,
     image_dir: Path,
@@ -396,16 +443,28 @@ def train_gaussian_splats(
                 len(params["means"]),
             )
 
+    logger.info("Gaussian optimization finished; synchronizing CUDA before export")
     torch.cuda.synchronize()
+    logger.info("Exporting Gaussian PLY to {}", output_path)
     exported_count = _write_gaussian_ply(output_path, params)
+    validated_count = _validate_gaussian_ply(output_path, exported_count)
+    output_size_mb = output_path.stat().st_size / (1024.0 * 1024.0)
 
     result = {
         "iterations": max_steps,
         "training_images": len(training_views),
         "gaussian_count": int(len(params["means"])),
         "exported_gaussian_count": exported_count,
+        "validated_gaussian_count": validated_count,
+        "output_size_mb": round(output_size_mb, 2),
         "final_loss": last_loss,
         "model": str(output_path),
     }
-    logger.info("Gaussian Splatting export completed: %s", output_path)
+    logger.info(
+        "Gaussian Splatting PLY validated: {} splats, {:.2f} MB at {}",
+        validated_count,
+        output_size_mb,
+        output_path,
+    )
+    logger.info("Gaussian Splatting export completed: {}", output_path)
     return result
