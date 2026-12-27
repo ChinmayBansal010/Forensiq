@@ -26,10 +26,10 @@ const InfoPanel: React.FC<InfoPanelProps> = ({
           animate={{ opacity: 1, x: 0, scale: 1 }}
           exit={{ opacity: 0, x: -50, scale: 0.9 }}
           transition={{ type: "spring", damping: 20, stiffness: 300 }}
-          className="absolute top-4 left-4 w-80 bg-gradient-to-br from-slate-900/95 via-slate-900/90 to-blue-900/80 border border-blue-500/30 rounded-2xl shadow-2xl backdrop-blur-xl z-20 overflow-hidden"
+          className="absolute top-4 left-4 w-80 bg-gradient-to-br from-slate-950 to-[#10233d] border border-[#315783] rounded-lg shadow-lg z-20 overflow-hidden"
         >
           {/* Animated gradient background */}
-          <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 via-transparent to-violet-500/5 opacity-50" />
+          <div className="absolute inset-0 bg-[#0d1929]" />
           
           {/* Close button */}
           {onClose && (
@@ -44,7 +44,7 @@ const InfoPanel: React.FC<InfoPanelProps> = ({
           )}
 
           {/* Header */}
-          <div className="relative p-5 border-b border-slate-700/50 bg-gradient-to-r from-blue-500/10 to-violet-500/10">
+          <div className="relative p-5 border-b border-slate-700/50 bg-[#132945]">
             <motion.div
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
@@ -79,7 +79,7 @@ const InfoPanel: React.FC<InfoPanelProps> = ({
                 icon={<Gauge size={16} />}
                 label="Confidence"
                 value={`${(trajectory.confidence * 100).toFixed(1)}%`}
-                gradient="from-violet-500/20 to-violet-600/20"
+                gradient="from-cyan-500/15 to-blue-600/15"
                 delay={0.15}
               />
             </div>
@@ -110,14 +110,9 @@ const InfoPanel: React.FC<InfoPanelProps> = ({
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.25 }}
-                    className="relative p-4 bg-gradient-to-br from-blue-500/10 to-violet-500/10 rounded-xl border border-blue-500/30 overflow-hidden"
+                    className="relative p-4 bg-[#102b4c] rounded-xl border border-blue-500/30 overflow-hidden"
                   >
-                    {/* Animated glow */}
-                    <motion.div
-                      className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-transparent"
-                      animate={{ x: ['-100%', '100%'] }}
-                      transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-                    />
+
                     
                     <div className="relative z-10">
                       <div className="flex items-center gap-2 mb-3">
@@ -222,7 +217,7 @@ const StatCard: React.FC<{
     initial={{ opacity: 0, scale: 0.8 }}
     animate={{ opacity: 1, scale: 1 }}
     transition={{ delay, type: "spring", stiffness: 200 }}
-    className={`p-3 bg-gradient-to-br ${gradient} rounded-xl border border-slate-700/30 backdrop-blur-sm`}
+    className={`p-3 bg-slate-800 rounded-xl border border-slate-700/30 `}
   >
     <div className="flex items-center gap-2 mb-1">
       <div className="text-slate-300">{icon}</div>
