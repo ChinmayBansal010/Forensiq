@@ -1,8 +1,6 @@
 import React, { useRef, useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { OrbitControls, Sphere, MeshDistortMaterial } from "@react-three/drei";
 import {
   UploadCloud,
   FileVideo,
@@ -13,21 +11,11 @@ import {
   AlertCircle,
   Loader2,
   Play,
-  Zap,
-  Calendar,
-  TrendingUp,
-  FolderOpen,
   Search,
   Filter,
   ChevronLeft,
-  MoreVertical,
   Trash2,
-  Download,
-  Eye,
-  Activity,
-  Cpu,
   Database,
-  Shield,
 } from "lucide-react";
 import { db, auth } from "../firebase";
 import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
@@ -42,30 +30,6 @@ interface JobMeta {
 }
 
 const ITEMS_PER_PAGE = 6;
-
-// 3D Animated Orb Component
-const AnimatedOrb: React.FC<{ color: string }> = ({ color }) => {
-  const meshRef = useRef<any>();
-
-  useFrame(({ clock }) => {
-    if (meshRef.current) {
-      meshRef.current.rotation.x = clock.getElapsedTime() * 0.2;
-      meshRef.current.rotation.y = clock.getElapsedTime() * 0.3;
-    }
-  });
-
-  return (
-    <Sphere ref={meshRef} args={[1, 100, 100]} scale={2}>
-      <MeshDistortMaterial
-        color={color}
-        attach="material"
-        distort={0.4}
-        speed={2}
-        roughness={0.2}
-      />
-    </Sphere>
-  );
-};
 
 const Dashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -90,10 +54,6 @@ const Dashboard: React.FC = () => {
     ["PROCESSING", "RUNNING"].includes(j.status)
   ).length;
   const failedJobs = jobs.filter((j) => j.status === "FAILED").length;
-  const successRate = jobs.length
-    ? Math.round((completedJobs / jobs.length) * 100)
-    : 0;
-
   // Fetch jobs
   useEffect(() => {
     const user = auth.currentUser;
@@ -733,101 +693,5 @@ const getStatusConfig = (status: string) => {
   }
 };
 
-const StatCard3D: React.FC<{
-  icon: any;
-  label: string;
-  value: any;
-  color: string;
-  animated?: boolean;
-  delay?: number;
-  subtitle?: string;
-}> = ({ icon: Icon, label, value, color, animated, delay = 0, subtitle }) => {
-  const colors: any = {
-    blue: {
-      text: "text-[#60a5fa]",
-      bg: "bg-[#2563eb]/10",
-      border: "border-[#3b82f6]/30",
-      glow: "shadow-blue-500/20",
-    },
-    success: {
-      text: "text-blue-300",
-      bg: "bg-blue-500/10",
-      border: "border-blue-400/30",
-      glow: "shadow-blue-500/20",
-    },
-    violet: {
-      text: "text-violet-400",
-      bg: "bg-violet-500/10",
-      border: "border-violet-500/30",
-      glow: "shadow-violet-500/20",
-    },
-    red: {
-      text: "text-red-400",
-      bg: "bg-red-500/10",
-      border: "border-red-500/30",
-      glow: "shadow-red-500/20",
-    },
-  };
-  const theme = colors[color] || colors.blue;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 30, rotateX: -15 }}
-      animate={{ opacity: 1, y: 0, rotateX: 0 }}
-      transition={{ delay, type: "spring", stiffness: 100 }}
-      whileHover={{
-        scale: 1.05,
-        y: -10,
-        boxShadow: `0 20px 40px ${theme.glow}`,
-        rotateY: 5,
-      }}
-      style={{ perspective: 1000 }}
-      className={`relative p-6 rounded-2xl border backdrop-blur-xl bg-gradient-to-br from-slate-900/50 to-slate-800/30 ${theme.border} shadow-xl overflow-hidden group`}
-    >
-      {/* Animated Gradient Background */}
-      <div
-        className={`absolute inset-0 ${theme.bg} opacity-0 group-hover:opacity-100 transition-opacity duration-500`}
-      />
-
-      {/* Scan Line Effect */}
-      <motion.div
-        className={`absolute inset-x-0 h-px ${theme.bg} opacity-50`}
-        animate={{ y: ["0%", "100%", "0%"] }}
-        transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-      />
-
-      <div className="relative z-10">
-        <div className="flex items-center justify-between mb-4">
-          <motion.div
-            animate={animated ? { scale: [1, 1.2, 1], rotate: [0, 5, 0] } : {}}
-            transition={{ duration: 2, repeat: Infinity }}
-            className={`p-3 rounded-xl ${theme.bg} border ${theme.border}`}
-          >
-            <Icon
-              className={`${theme.text} ${animated ? "animate-pulse" : ""}`}
-              size={24}
-            />
-          </motion.div>
-          <div
-            className={`text-xs font-black ${theme.text} tracking-wider opacity-50`}
-          >
-            {label}
-          </div>
-        </div>
-
-        <div
-          className="text-5xl font-black text-white mb-2"
-          style={{ fontFamily: '"Orbitron", monospace' }}
-        >
-          {value}
-        </div>
-
-        {subtitle && (
-          <div className="text-xs text-[#8fa3c2] font-mono">{subtitle}</div>
-        )}
-      </div>
-    </motion.div>
-  );
-};
 
 export default Dashboard;
