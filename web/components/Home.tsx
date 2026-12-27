@@ -192,7 +192,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
 
               <form onSubmit={handleContactSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs uppercase text-slate-400 mb-2 font-semibold tracking-wider">
+                  <label className="block text-xs text-slate-400 mb-2 font-semibold tracking-wider">
                     Name
                   </label>
                   <input
@@ -208,7 +208,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                 </div>
 
                 <div>
-                  <label className="block text-xs uppercase text-blue-400 mb-2 font-bold tracking-wider">
+                  <label className="block text-xs text-blue-400 mb-2 font-semibold tracking-wider">
                     Email address
                   </label>
                   <input
