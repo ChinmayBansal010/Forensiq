@@ -16,6 +16,8 @@ import ProjectViewer from "./components/ProjectViewer";
 import Depth3DPage from "./components/Depth3DPage";
 import Chatbot from "./components/Chatbot";
 import { AccessDeniedPage, LoadingScreen, NotFoundPage } from "./components/StatusPages";
+import PrivacyPolicy from "./components/PrivacyPolicy";
+import TermsOfUse from "./components/TermsOfUse";
 
 import { auth } from "./firebase";
 import { useAuthState } from "react-firebase-hooks/auth";
@@ -173,6 +175,9 @@ const App: React.FC = () => {
               </ProtectedRoute>
             }
           />
+
+          <Route path="/privacy" element={<PrivacyPolicy />} />
+          <Route path="/terms" element={<TermsOfUse />} />
 
           <Route path="/access-denied" element={<AccessDeniedPage />} />
 
