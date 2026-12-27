@@ -114,8 +114,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
         ref={canvasRef}
         className="absolute inset-0 opacity-15"
         style={{
-          background:
-            #0a0e1a,
+          background: "#0a0e1a",
         }}
       />
 
