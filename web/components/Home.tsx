@@ -13,7 +13,6 @@ import {
   Users,
   Headphones,
   Mail,
-  Phone,
   Send,
   CheckCircle,
   Cpu,
@@ -219,10 +218,10 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
           </div>
 
           {/* Stats Grid */}
-          <div className="grid grid-cols-3 gap-8 max-w-3xl mx-auto mt-20">
-            <div className="text-center">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-y-8 md:gap-x-5 max-w-4xl mx-auto mt-20 items-center">
+            <div className="text-center md:col-span-5 md:text-left md:pl-5">
               <div
-                className="text-4xl font-black text-blue-400 mb-2"
+                className="text-5xl md:text-6xl font-black text-blue-400 mb-2"
                 style={{ fontFamily: '"Orbitron", monospace' }}
               >
                 99.7<span className="text-2xl">%</span>
@@ -231,7 +230,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                 Accuracy Rate
               </div>
             </div>
-            <div className="text-center border-x border-slate-800">
+            <div className="text-center md:col-span-3 md:border-l md:border-slate-800 md:py-5">
               <div
                 className="text-4xl font-black text-blue-300 mb-2"
                 style={{ fontFamily: '"Orbitron", monospace' }}
@@ -242,7 +241,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                 Precision
               </div>
             </div>
-            <div className="text-center">
+            <div className="text-center md:col-span-4 md:text-right md:pr-5">
               <div
                 className="text-4xl font-black text-blue-300 mb-2"
                 style={{ fontFamily: '"Orbitron", monospace' }}
@@ -481,7 +480,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
             </p>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-12">
+          <div className="grid md:grid-cols-[1.15fr_0.85fr] gap-8 lg:gap-14 items-start">
             {/* Contact Form */}
             <div
               className="p-8 rounded-2xl relative overflow-hidden"
@@ -599,7 +598,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
             </div>
 
             {/* Contact Info */}
-            <div className="space-y-6">
+            <div className="space-y-8 md:pt-12">
               <ContactInfoCard
                 icon={Mail}
                 title="Email Support"
@@ -607,19 +606,11 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
                 subtitle="Response within 24 hours"
               />
 
-              <ContactInfoCard
-                icon={Phone}
-                title="Emergency Hotline"
-                info="+91 7011012512"
-                subtitle="Available 24/7 for critical cases"
-              />
-
               <div
-                className="p-6 rounded-xl"
+                className="p-7 rounded-xl md:ml-10"
                 style={{
-                  background:
-                    "linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%)",
-                  border: "1px solid rgba(59, 130, 246, 0.2)",
+                  background: "rgba(15, 23, 42, 0.72)",
+                  border: "1px solid rgba(100, 116, 139, 0.22)",
                 }}
               >
                 <div className="flex items-start gap-3">
