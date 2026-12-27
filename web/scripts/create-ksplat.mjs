@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import path from "node:path";
+import * as THREE from "three";
 import * as GaussianSplats3D from "@mkkellogg/gaussian-splats-3d";
 
 const [inputPath, outputPath, compressionArg, alphaArg] = process.argv.slice(2);
@@ -72,7 +74,7 @@ const generator = GaussianSplats3D.SplatBufferGenerator.getStandardGenerator(
 );
 
 const splatBuffer = generator.generateFromUncompressedSplatArray(splatArray);
-fs.mkdirSync(new URL(".", `file://${outputPath}`), { recursive: true });
+fs.mkdirSync(path.dirname(outputPath), { recursive: true });
 fs.writeFileSync(outputPath, Buffer.from(splatBuffer.bufferData));
 
 const outputSize = fs.statSync(outputPath).size;
