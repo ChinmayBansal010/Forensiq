@@ -5,10 +5,17 @@ const configuredApiBase = import.meta.env.VITE_API_BASE || "http://127.0.0.1:800
 
 export const API_BASE = configuredApiBase.replace(/\/$/, "");
 
-export const apiUrl = (path: string) =>
-  /^https?:\/\//i.test(path)
-    ? path
-    : `${API_BASE}${path.startsWith("/") ? path : `/${path}`}`;
+export const apiUrl = (path: string) => {
+  if (
+    !path.startsWith("/") ||
+    path.startsWith("//") ||
+    path.split("?")[0].split("/").some((part) => part === "." || part === "..")
+  ) {
+    throw new Error("Authenticated API requests must use a safe backend-relative path.");
+  }
+
+  return `${API_BASE}${path}`;
+};
 
 export const authenticatedFetch = async (
   path: string,
