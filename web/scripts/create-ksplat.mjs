@@ -22,25 +22,52 @@ if (!Number.isFinite(alphaRemovalThreshold) || alphaRemovalThreshold < 0 || alph
 
 const fileData = fs.readFileSync(inputPath);
 const fileBufferData = Uint8Array.from(fileData).buffer;
-const text = fileData.toString("utf8");
-const headerEnd = text.indexOf("end_header");
+const headerEnd = fileData.indexOf(Buffer.from("end_header"));
 
 if (headerEnd < 0) {
   throw new Error("Input PLY has no complete header.");
 }
 
-const dataStart = text.indexOf("\n", headerEnd) + 1;
-const vertexLines = text.slice(dataStart).trim().split(/\r?\n/);
+const dataStart = fileData.indexOf(0x0a, headerEnd) + 1;
+const header = fileData.subarray(0, dataStart).toString("ascii");
+if (!header.includes("format binary_little_endian 1.0")) {
+  throw new Error("Gaussian PLY must use binary_little_endian encoding.");
+}
+
+const vertexMatch = header.match(/element vertex (\\d+)/);
+if (!vertexMatch) {
+  throw new Error("Input PLY header has no vertex count.");
+}
+const vertexCount = Number(vertexMatch[1]);
+const propertyLines = header
+  .split(/\\r?\\n/)
+  .filter((line) => line.startsWith("property "));
+if (propertyLines.length !== 17) {
+  throw new Error(`Expected 17 Gaussian properties, found ${propertyLines.length}.`);
+}
+if (
+  propertyLines[0] !== "property float x" ||
+  propertyLines[1] !== "property float y" ||
+  propertyLines[2] !== "property float z"
+) {
+  throw new Error("Gaussian PLY position properties are not in the expected order.");
+}
+
+const bytesPerVertex = propertyLines.length * 4;
+const expectedDataBytes = vertexCount * bytesPerVertex;
+if (fileData.length - dataStart !== expectedDataBytes) {
+  throw new Error(
+    `Gaussian PLY data size mismatch: expected ${expectedDataBytes} bytes, found ${fileData.length - dataStart}.`,
+  );
+}
+
 const boundsMin = [Infinity, Infinity, Infinity];
 const boundsMax = [-Infinity, -Infinity, -Infinity];
 
-for (const line of vertexLines) {
-  if (!line) continue;
-  const values = line.trim().split(/\s+/);
-  if (values.length < 3) continue;
-
+for (let index = 0; index < vertexCount; index += 1) {
+  const offset = dataStart + index * bytesPerVertex;
   for (let axis = 0; axis < 3; axis += 1) {
-    const value = Number(values[axis]);
+    const value = fileData.readFloatLE(offset + axis * 4);
     if (!Number.isFinite(value)) {
       throw new Error("Input PLY contains a non-finite position.");
     }
