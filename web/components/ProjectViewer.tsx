@@ -13,7 +13,7 @@ interface ProjectViewerProps {
   onDepthClick: () => void;
 }
 
-const API_BASE = (import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000").replace(/\\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000").replace(/\/$/, "");
 
 const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthClick }) => {
   // Data State
