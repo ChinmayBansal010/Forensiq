@@ -32,7 +32,7 @@ def get_job_results(
 
     missing = [path.name for path in files.values() if not path.is_file()]
     if missing:
-        if job.status in {"PENDING", "RUNNING"}:
+        if job.status in {"PENDING", "RUNNING", "PROCESSING"}:
             raise HTTPException(
                 status_code=409,
                 detail="The reconstruction is still processing.",
