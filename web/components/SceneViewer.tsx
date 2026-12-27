@@ -77,7 +77,9 @@ const GaussianSplatLayer = ({
       integerBasedSort: true,
       enableSIMDInSort: true,
       ignoreDevicePixelRatio: true,
+      optimizeSplatData: true,
       freeIntermediateSplatData: true,
+      antialiased: true,
       halfPrecisionCovariancesOnGPU: false,
       maxScreenSpaceSplatSize: 96,
       logLevel: 0,
@@ -89,7 +91,7 @@ const GaussianSplatLayer = ({
       .addSplatScene(resolveAssetUrl(url), {
         format: SceneFormat.KSplat,
         showLoadingUI: false,
-        progressiveLoad: true,
+        progressiveLoad: false,
         splatAlphaRemovalThreshold: 8,
       })
       .then(() => {
