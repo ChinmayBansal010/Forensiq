@@ -323,8 +323,6 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
 
       {/* Custom Animations */}
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap');
-        
         html {
           scroll-behavior: smooth;
           scroll-padding-top: 80px;
