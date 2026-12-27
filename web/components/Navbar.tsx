@@ -11,10 +11,10 @@ import { useNavigate, useLocation, Link } from "react-router-dom";
 
 interface NavbarProps {
   isLoggedIn: boolean;
-  onLogout: () => void;
+  onSign out: () => void;
 }
 
-const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
+const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onSign out }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -75,7 +75,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
               FORENSIQ
             </span>
             <span className="text-[8px] text-slate-500 uppercase tracking-wider block -mt-1 select-none">
-              Forensiq Suite
+              3D reconstruction workspace
             </span>
           </div>
         </Link>
@@ -109,7 +109,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
                 className="px-4 py-2 rounded-lg text-sm font-bold text-slate-300 hover:text-white hover:bg-slate-800 transition-all"
                 style={{ fontFamily: '"Rajdhani", sans-serif' }}
               >
-                Log In
+                Sign in
               </button>
 
               <button
@@ -121,7 +121,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
                   fontFamily: '"Rajdhani", sans-serif',
                 }}
               >
-                Get Started
+                Create account
               </button>
             </>
           ) : (
@@ -147,8 +147,8 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
                 </div>
 
                 <button
-                  onClick={onLogout}
-                  title="Logout"
+                  onClick={onSign out}
+                  title="Sign out"
                   className="p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-900/20 transition-all"
                 >
                   <LogOut size={18} />
@@ -199,7 +199,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
                   }}
                   className="w-full px-4 py-3 rounded-lg text-left text-sm font-bold text-slate-300 hover:bg-slate-800 transition-all"
                 >
-                  Log In
+                  Sign in
                 </button>
 
                 <button
@@ -212,7 +212,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
                     background: "#2563eb",
                   }}
                 >
-                  Get Access
+                  Create account
                 </button>
               </>
             ) : (
@@ -229,12 +229,12 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
 
                 <button
                   onClick={() => {
-                    onLogout();
+                    onSign out();
                     setMobileMenuOpen(false);
                   }}
                   className="w-full px-4 py-3 rounded-lg text-left text-sm font-bold text-red-400 hover:bg-red-900/20 transition-all"
                 >
-                  Logout
+                  Sign out
                 </button>
               </>
             )}
