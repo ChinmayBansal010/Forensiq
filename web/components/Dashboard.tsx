@@ -462,7 +462,7 @@ const Dashboard: React.FC = () => {
                 {(["ALL", "COMPLETED", "PROCESSING", "FAILED"] as const).map(
                   (status) => (
                     <motion.button
-                      key={status === "ALL" ? "All" : status.charAt(0) + status.slice(1).toLowerCase()}
+                      key={status}
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}
                       onClick={() => {
@@ -483,7 +483,7 @@ const Dashboard: React.FC = () => {
             </div>
 
             {/* List Header */}
-            <div className="grid grid-cols-12 gap-4 px-6 py-4 text-xs font-black text-[#8fa3c2] uppercase tracking-widest bg-[#15233b]/72 rounded-t-lg border border-b-0 border-[#263b5d]">
+            <div className="grid grid-cols-12 gap-4 px-6 py-4 text-xs font-semibold text-[#8fa3c2] tracking-widest bg-[#15233b]/72 rounded-t-lg border border-b-0 border-[#263b5d]">
               <div className="col-span-6">Filename</div>
               <div className="col-span-3">Status</div>
               <div className="col-span-3 text-right">Created</div>
@@ -598,9 +598,11 @@ const Dashboard: React.FC = () => {
                                 e.stopPropagation();
                                 navigate(`/viewer/${job.job_id}`);
                               }}
+                              aria-label="Open reconstruction"
+                              title="Open reconstruction"
                               className="p-2.5 rounded-lg bg-[#1d3b66] text-[#93c5fd] hover:bg-[#2563eb] hover:text-white transition-colors border border-[#3b82f6]"
                             >
-                              <Play size={16} />
+                              <Play size={16} aria-hidden="true" />
                             </motion.button>
                           )}
 
@@ -611,6 +613,8 @@ const Dashboard: React.FC = () => {
                               e.stopPropagation();
                               handleDelete(job.job_id);
                             }}
+                            aria-label="Delete reconstruction"
+                            title="Delete reconstruction"
                             className="p-2.5 rounded-lg bg-[#3a202b] text-rose-300 hover:bg-rose-600 hover:text-white transition-colors border border-[#74404d]"
                           >
                             <Trash2 size={16} />
@@ -650,6 +654,8 @@ const Dashboard: React.FC = () => {
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                     disabled={currentPage === 1}
+                    aria-label="Previous page"
+                    title="Previous page"
                     onClick={() => setCurrentPage((p) => p - 1)}
                     className="p-3 rounded-lg bg-[#15233b]/72 hover:bg-[#20385f] disabled:opacity-30 disabled:cursor-not-allowed transition-colors border border-[#263b5d]"
                   >
@@ -681,6 +687,8 @@ const Dashboard: React.FC = () => {
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                     disabled={currentPage === totalPages}
+                    aria-label="Next page"
+                    title="Next page"
                     onClick={() => setCurrentPage((p) => p + 1)}
                     className="p-3 rounded-xl bg-[#17243a] hover:bg-[#20385f] disabled:opacity-30 disabled:cursor-not-allowed transition-all border border-[#263b5d]"
                   >
