@@ -19,7 +19,7 @@ from app.core.job_state import update_job_state, update_stage
 
 logger = get_logger()
 
-RECONSTRUCTION_FPS = 2.0
+RECONSTRUCTION_FPS = 3.0
 MAX_RECONSTRUCTION_FRAMES = 1200
 
 
