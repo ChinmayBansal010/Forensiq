@@ -12,8 +12,8 @@ logger = get_logger()
 def select_reconstruction_frames(
     image_dir: Path,
     output_dir: Path,
-    source_fps: float = 3.0,
-    target_fps: float = 3.0,
+    source_fps: float = 5.0,
+    target_fps: float = 5.0,
     max_frames: int = 1200,
     blur_threshold: float = 60.0,
 ) -> Path:
