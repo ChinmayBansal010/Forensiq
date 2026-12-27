@@ -6,6 +6,8 @@ import { MessageCircle, X, Send, Sparkles, Minimize2, Maximize2 } from 'lucide-r
 import TextareaAutosize from 'react-textarea-autosize';
 import * as THREE from 'three';
 import { generateContextualResponse } from './forensiqKnowledge';
+import { auth } from '../firebase';
+import { authenticatedFetch } from '../services/api';
 
 // Animated 3D Avatar - Morphing Sphere with Particles
 const AnimatedAvatar = ({ isTyping }: { isTyping: boolean }) => {
@@ -122,109 +124,55 @@ const Chatbot: React.FC = () => {
     }
   }, [isOpen]);
 
-  // AI-Powered Response using Claude API with ForensiQ context
   const getAIResponse = async (userMessage: string): Promise<string> => {
+    const history = conversationHistory.slice(-6);
+
+    const quickResponse = generateContextualResponse(
+      userMessage,
+      history.map((message) => message.content),
+    );
+
+    if (/^(hi|hello|hey|thanks|bye)(\\s|!|\\?|\\.)*$/i.test(userMessage.trim())) {
+      return quickResponse;
+    }
+
+    if (!auth.currentUser) {
+      return quickResponse;
+    }
+
     try {
-      // First try rule-based for instant responses on common questions
-      const quickResponse = generateContextualResponse(userMessage, conversationHistory.map(m => m.content));
-      
-      // For simple queries, return immediately
-      if (userMessage.toLowerCase().match(/^(hi|hello|hey|thanks|bye)(\s|!|\?|\.)*$/i)) {
-        return quickResponse;
-      }
-
-      // For complex queries, use AI with enhanced context
-      const systemPrompt = `You are Forensiq assistant Assistant, an expert chatbot for the ForensiQ platform - a forensic-grade 3D reconstruction system.
-
-PLATFORM OVERVIEW:
-ForensiQ transforms videos into detailed 3D scenes with millimeter precision using COLMAP reconstruction and YOLOv8 object detection.
-
-KEY FEATURES:
-1. Video Upload & Processing (2-10 min pipeline with 7 stages)
-2. 3D Scene Reconstruction (COLMAP-based, sparse & dense point clouds)
-3. Object Detection & Tracking (YOLOv8, multi-class detection)
-4. Trajectory Visualization (3D paths showing object movement)
-5. Timeline Events (automatic detection of enter/exit/movement)
-6. Camera Pose Analysis (frustums showing recording positions)
-7. Interactive 3D Viewer (rotate, pan, zoom with WebGL/Three.js)
-
-USER WORKFLOW:
-Step 1: Upload video on Dashboard → 
-Step 2: Wait for 7-stage processing (Upload, Feature Extraction, Feature Matching, 3D Reconstruction, Dense Reconstruction, Object Detection, Tracking) → 
-Step 3: View results in interactive 3D viewer with trajectories, events, and camera poses
-
-INTERFACE COMPONENTS:
-- Navbar: Logo navigation, Features/About/Contact links, Login/Dashboard access
-- Dashboard: Upload videos, view projects, monitor processing
-- Processing View: Real-time progress bar, stage timeline, activity logs
-- 3D Viewer: Scene visualization, trajectory paths, camera frustums
-- Info Panel: Selected trajectory details (position, confidence, uncertainty)
-- Timeline Slider: Playback controls, frame scrubbing, event markers
-- Event List: Timeline events (color-coded: green=enter, red=exit, blue=move)
-
-VIEWER CONTROLS:
-- Left Click + Drag: Rotate scene
-- Right Click + Drag: Pan camera
-- Scroll Wheel: Zoom in/out
-- Click Trajectory: View details in Info Panel
-- Timeline: Scrub through frames, play/pause
-
-TECHNICAL SPECS:
-- Reconstruction: COLMAP (structure-from-motion, bundle adjustment)
-- Detection: YOLOv8 (COCO dataset, real-time)
-- Frontend: React + Three.js + TypeScript + Framer Motion
-- Backend: Python + FastAPI + Firebase
-- Accuracy: Millimeter-level precision with uncertainty measurements
-
-TIPS FOR USERS:
-- Upload: Start with 1-2 min videos, good lighting, stable camera
-- Quality: High resolution (1080p+), textured environments work best  
-- Navigation: Click ForensiQ logo anytime to return home
-- Analysis: Use timeline events to find key moments quickly
-
-Be conversational, enthusiastic, and helpful. Use emojis moderately. Keep responses concise (3-5 sentences) unless explaining complex topics. If unsure, offer to help with specific features or direct to contact form.
-
-Current conversation context: User is exploring ForensiQ and may be on any page (home, dashboard, viewer, etc).`;
-
-      const response = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'anthropic-version': '2023-06-01',
-        },
+      const response = await authenticatedFetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: 'claude-sonnet-4-20250514',
-          max_tokens: 400,
-          system: systemPrompt,
-          messages: [
-            ...conversationHistory.slice(-6), // Keep last 3 exchanges for context
-            { role: 'user', content: userMessage }
-          ],
+          message: userMessage,
+          history,
         }),
       });
 
       if (!response.ok) {
-        throw new Error('AI service unavailable');
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.detail || `Assistant request failed with HTTP ${response.status}.`);
       }
 
-      const data = await response.json();
-      const aiReply = data.content[0].text;
+      const result = await response.json();
+      if (typeof result.reply !== "string" || !result.reply.trim()) {
+        throw new Error("The assistant returned an empty response.");
+      }
 
-      // Update conversation history
-      setConversationHistory(prev => [
-        ...prev.slice(-6), // Keep manageable history
-        { role: 'user', content: userMessage },
-        { role: 'assistant', content: aiReply }
+      const aiReply = result.reply.trim();
+      setConversationHistory((previous) => [
+        ...previous.slice(-6),
+        { role: "user", content: userMessage },
+        { role: "assistant", content: aiReply },
       ]);
 
       return aiReply;
     } catch (error) {
-      console.error('AI Error:', error);
-      // Fallback to comprehensive rule-based knowledge
-      return generateContextualResponse(userMessage, conversationHistory.map(m => m.content));
+      console.error("Forensiq assistant request failed:", error);
+      return quickResponse;
     }
   };
-
 
   const handleSend = async () => {
     if (!input.trim()) return;
