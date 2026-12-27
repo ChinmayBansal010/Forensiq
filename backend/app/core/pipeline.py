@@ -45,7 +45,7 @@ def run_pipeline(job_id: str, uid: str):
         extracted_count = extract_frames(
             video_path=safe_video,
             output_dir=frames_dir,
-            max_frames=None,
+            max_frames=MAX_RECONSTRUCTION_FRAMES,
         )
         logger.info(
             "Frame extraction stage completed: {} frames in {:.2f} seconds",
