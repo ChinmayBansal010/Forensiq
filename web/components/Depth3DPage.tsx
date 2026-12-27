@@ -1,12 +1,10 @@
 import React, { Suspense, useCallback, useEffect, useState } from "react";
-import { Canvas, useLoader, useThree } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls, Html } from "@react-three/drei";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 import * as THREE from "three";
 import { ArrowLeft, CheckCircle2, Loader2, Play, AlertCircle } from "lucide-react";
-
-const API_BASE = (import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000").replace(/\/$/, "");
-const assetUrl = (url: string) => /^https?:\/\//i.test(url) ? url : `${API_BASE}${url.startsWith("/") ? "" : "/"}${url}`;
+import { authenticatedFetch, fetchAuthenticatedBlob } from "../services/api";
 
 type DepthStatus = {
   status: "NOT_BUILT" | "RUNNING" | "COMPLETED" | "FAILED";
@@ -17,11 +15,52 @@ type DepthStatus = {
   duration_seconds?: number;
 };
 
-const DepthCloud = ({ url }: { url: string }) => {
-  const geometry = useLoader(PLYLoader, assetUrl(url));
+const DepthCloud = ({
+  url,
+  onLoadError,
+}: {
+  url: string;
+  onLoadError: (message: string) => void;
+}) => {
+  const [geometry, setGeometry] = useState<THREE.BufferGeometry | null>(null);
   const { camera } = useThree();
   const controls = useThree((state) => state.controls);
+
   useEffect(() => {
+    let active = true;
+    let loadedGeometry: THREE.BufferGeometry | null = null;
+
+    const loadGeometry = async () => {
+      try {
+        const blob = await fetchAuthenticatedBlob(url);
+        const buffer = await blob.arrayBuffer();
+        const parsedGeometry = new PLYLoader().parse(buffer);
+        loadedGeometry = parsedGeometry;
+
+        if (active) {
+          setGeometry(parsedGeometry);
+        } else {
+          parsedGeometry.dispose();
+        }
+      } catch (loadError) {
+        if (active) {
+          onLoadError(
+            loadError instanceof Error ? loadError.message : "The depth map could not be loaded.",
+          );
+        }
+      }
+    };
+
+    void loadGeometry();
+
+    return () => {
+      active = false;
+      loadedGeometry?.dispose();
+    };
+  }, [url, onLoadError]);
+
+  useEffect(() => {
+    if (!geometry) return;
     geometry.computeBoundingSphere();
     const sphere = geometry.boundingSphere;
     if (!sphere) return;
@@ -37,8 +76,14 @@ const DepthCloud = ({ url }: { url: string }) => {
     perspective.lookAt(center);
     perspective.updateProjectionMatrix();
     const orbit = controls as { target: THREE.Vector3; update: () => void } | null;
-    if (orbit) { orbit.target.copy(center); orbit.update(); }
+    if (orbit) {
+      orbit.target.copy(center);
+      orbit.update();
+    }
   }, [camera, controls, geometry]);
+
+  if (!geometry) return null;
+
   return (
     <points geometry={geometry} scale={[1, -1, -1]}>
       <pointsMaterial size={0.012} vertexColors sizeAttenuation />
@@ -50,9 +95,10 @@ const Depth3DPage: React.FC<{ jobId: string; onBack: () => void }> = ({ jobId, o
   const [status, setStatus] = useState<DepthStatus>({ status: "NOT_BUILT" });
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const handleCloudError = useCallback((message: string) => setError(message), []);
 
   const refreshStatus = useCallback(async () => {
-    const response = await fetch(`${API_BASE}/depth/${jobId}/status`);
+    const response = await authenticatedFetch(`/depth/${jobId}/status`);
     if (!response.ok) throw new Error("Unable to retrieve Depth 3D status.");
     const data = await response.json();
     setStatus(data);
@@ -62,7 +108,7 @@ const Depth3DPage: React.FC<{ jobId: string; onBack: () => void }> = ({ jobId, o
     let active = true;
     const load = async () => {
       try {
-        const response = await fetch(`${API_BASE}/depth/${jobId}/status`);
+        const response = await authenticatedFetch(`/depth/${jobId}/status`);
         if (!response.ok) throw new Error("Unable to retrieve Depth 3D status.");
         const data = await response.json();
         if (active) setStatus(data);
@@ -86,7 +132,7 @@ const Depth3DPage: React.FC<{ jobId: string; onBack: () => void }> = ({ jobId, o
     setStarting(true);
     setError(null);
     try {
-      const response = await fetch(`${API_BASE}/depth/${jobId}/build`, { method: "POST" });
+      const response = await authenticatedFetch(`/depth/${jobId}/build`, { method: "POST" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Unable to start Depth 3D generation.");
       setStatus(data);
@@ -129,7 +175,7 @@ const Depth3DPage: React.FC<{ jobId: string; onBack: () => void }> = ({ jobId, o
           <ambientLight intensity={1.2} />
           <directionalLight position={[4, 6, 5]} intensity={1.4} />
           <OrbitControls makeDefault enableDamping dampingFactor={0.06} />
-          {cloudUrl && <Suspense fallback={<Html center><div className="rounded-lg bg-slate-900/90 px-4 py-2 text-sm text-white">Loading depth geometry…</div></Html>}><DepthCloud url={cloudUrl} /></Suspense>}
+          {cloudUrl && <Suspense fallback={<Html center><div className="rounded-lg bg-slate-900/90 px-4 py-2 text-sm text-white">Loading depth geometry…</div></Html>}><DepthCloud url={cloudUrl} onLoadError={handleCloudError} /></Suspense>}
           <gridHelper args={[10, 20, "#263449", "#172235"]} />
         </Canvas>
 
@@ -156,6 +202,12 @@ const Depth3DPage: React.FC<{ jobId: string; onBack: () => void }> = ({ jobId, o
                 </button>
               )}
             </div>
+          </div>
+        )}
+
+        {cloudUrl && error && (
+          <div role="alert" className="absolute bottom-5 right-5 z-20 max-w-md rounded-xl border border-red-500/30 bg-slate-950/90 px-4 py-3 text-xs text-red-300 backdrop-blur">
+            {error}
           </div>
         )}
 
