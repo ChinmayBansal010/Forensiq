@@ -287,7 +287,7 @@ const Dashboard: React.FC = () => {
               whileTap={{ scale: 0.95 }}
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
-              className="group relative px-8 py-4 bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 hover:from-blue-500 hover:via-cyan-500 hover:to-blue-600 text-white font-black rounded-2xl transition-all shadow-2xl shadow-blue-500/50 disabled:opacity-50 disabled:cursor-not-allowed overflow-hidden"
+              className="group inline-flex items-center rounded-md border border-blue-400/40 bg-blue-600 px-6 py-3 text-sm font-semibold tracking-wide text-white transition-colors hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <motion.div
                 className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent"
@@ -309,7 +309,7 @@ const Dashboard: React.FC = () => {
           </div>
         </motion.div>
 
-        <section className="dashboard-stats mb-8 grid grid-cols-2 gap-4 rounded-lg border border-slate-800 bg-[#101419] px-5 py-4 md:grid-cols-4">
+        <section className="dashboard-stats mb-8 grid grid-cols-2 gap-4 rounded-lg border border-[#203b60] bg-[#0d1929] px-5 py-4 md:grid-cols-4">
           <div><p className="text-xs uppercase tracking-wide text-slate-500">Total jobs</p><p className="mt-2 text-2xl font-semibold text-white">{jobs.length}</p></div>
           <div><p className="text-xs uppercase tracking-wide text-slate-500">Completed</p><p className="mt-2 text-2xl font-semibold text-white">{completedJobs}</p></div>
           <div><p className="text-xs uppercase tracking-wide text-slate-500">Processing</p><p className="mt-2 text-2xl font-semibold text-white">{processingJobs}</p></div>
@@ -330,8 +330,8 @@ const Dashboard: React.FC = () => {
                 dashboard-upload-panel relative min-h-[390px] rounded-lg border flex flex-col items-center justify-center text-center p-8 transition-colors overflow-hidden
                 ${
                   isDragging
-                    ? "border-slate-300 bg-[#18202a]"
-                    : "border-dashed border-slate-700 bg-[#101419] hover:border-slate-500"
+                    ? "border-blue-300 bg-[#102b4c]"
+                    : "border-dashed border-[#315783] bg-[#0d1929] hover:border-blue-400"
                 }
                 ${
                   uploading ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
@@ -386,12 +386,12 @@ const Dashboard: React.FC = () => {
                       }
                     : { type: "spring", stiffness: 300 }
                 }
-                className="mb-6 flex h-14 w-14 items-center justify-center rounded-lg border border-slate-700 bg-[#1a222c]"
+                className="mb-6 flex h-14 w-14 items-center justify-center rounded-lg border border-blue-500/50 bg-[#102b4c]"
               >
                 <div className="absolute inset-0 bg-gradient-to-r from-blue-500/0 via-cyan-500/20 to-blue-500/0 rounded-3xl animate-pulse" />
                 <UploadCloud
                   size={27}
-                  className="relative z-10 text-slate-300"
+                  className="relative z-10 text-blue-300"
                 />
               </motion.div>
 
@@ -474,7 +474,7 @@ const Dashboard: React.FC = () => {
                 <input
                   type="text"
                   placeholder="Search operations by filename..."
-                  className="w-full rounded-md border border-slate-800 bg-[#101419] py-3 pl-11 pr-4 text-sm text-slate-200 placeholder:text-slate-600 focus:border-slate-500 focus:outline-none transition-colors"
+                  className="w-full rounded-md border border-[#29466b] bg-[#0d1929] py-3 pl-11 pr-4 text-sm text-slate-200 placeholder:text-slate-500 focus:border-blue-400 focus:outline-none transition-colors"
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
@@ -483,7 +483,7 @@ const Dashboard: React.FC = () => {
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-1 rounded-md border border-slate-800 bg-[#101419] p-1">
+              <div className="flex flex-wrap items-center gap-1 rounded-md border border-[#29466b] bg-[#0d1929] p-1">
                 {(["ALL", "COMPLETED", "PROCESSING", "FAILED"] as const).map(
                   (status) => (
                     <motion.button
@@ -496,8 +496,8 @@ const Dashboard: React.FC = () => {
                       }}
                       className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all uppercase tracking-wider ${
                         statusFilter === status
-                          ? "bg-gradient-to-r from-cyan-500 to-blue-500 text-white shadow-xl shadow-cyan-500/30"
-                          : "text-slate-500 hover:text-white hover:bg-slate-800/50"
+                          ? "bg-blue-600 text-white"
+                          : "text-slate-400 hover:text-white hover:bg-blue-950/70"
                       }`}
                     >
                       {status}
@@ -508,14 +508,14 @@ const Dashboard: React.FC = () => {
             </div>
 
             {/* List Header */}
-            <div className="grid grid-cols-12 gap-4 px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-widest bg-slate-900/30 rounded-t-2xl border border-b-0 border-slate-700/50">
+            <div className="grid grid-cols-12 gap-4 px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-widest bg-[#10213a] rounded-t-lg border border-b-0 border-[#29466b]">
               <div className="col-span-6">Filename</div>
               <div className="col-span-3">Status</div>
               <div className="col-span-3 text-right">Created</div>
             </div>
 
             {/* List Items */}
-            <div className="space-y-3 flex-1 bg-slate-900/20 border border-t-0 border-slate-700/50 rounded-b-2xl p-3 min-h-[500px]">
+            <div className="space-y-3 flex-1 bg-[#0b1727] border border-t-0 border-[#29466b] rounded-b-lg p-3 min-h-[500px]">
               <AnimatePresence mode="popLayout">
                 {currentJobs.length === 0 ? (
                   <motion.div
