@@ -58,40 +58,47 @@ const DensePointCloud = ({ url }: { url: string }) => {
   );
 };
 
-const GaussianSplatLayer = ({ url }: { url: string }) => {
+const GaussianSplatLayer = ({
+  url,
+  onLoadError,
+}: {
+  url: string;
+  onLoadError: (error: unknown) => void;
+}) => {
   const { camera } = useThree();
   const controls = useThree((state) => state.controls);
-  const viewer = useMemo(
-    () =>
-      new DropInViewer({
-        gpuAcceleratedSort: false,
-        sharedMemoryForWorkers: false,
-        integerBasedSort: true,
-        halfPrecisionCovariancesOnGPU: true,
-        maxScreenSpaceSplatSize: 256,
-        logLevel: 0,
-      }),
-    [],
-  );
+  const [viewer, setViewer] = useState<DropInViewer | null>(null);
 
   useEffect(() => {
     let disposed = false;
+    const activeViewer = new DropInViewer({
+      gpuAcceleratedSort: false,
+      sharedMemoryForWorkers: false,
+      integerBasedSort: true,
+      halfPrecisionCovariancesOnGPU: true,
+      maxScreenSpaceSplatSize: 256,
+      logLevel: 0,
+    });
 
-    viewer
+    setViewer(activeViewer);
+
+    activeViewer
       .addSplatScene(resolveAssetUrl(url), {
         format: SceneFormat.KSplat,
         showLoadingUI: false,
-        progressiveLoad: false,
+        progressiveLoad: true,
         splatAlphaRemovalThreshold: 1,
       })
       .then(() => {
-        if (disposed || !viewer.splatMesh) return;
+        if (disposed || !activeViewer.splatMesh) return;
 
-        viewer.updateMatrixWorld(true);
-        const bounds = viewer.splatMesh.computeBoundingBox(true);
-        bounds.applyMatrix4(viewer.matrixWorld);
+        activeViewer.updateMatrixWorld(true);
+        const bounds = activeViewer.splatMesh.computeBoundingBox(true);
+        bounds.applyMatrix4(activeViewer.matrixWorld);
 
-        if (bounds.isEmpty()) return;
+        if (bounds.isEmpty()) {
+          throw new Error("The Gaussian scene contains no valid splat bounds.");
+        }
 
         const center = bounds.getCenter(new THREE.Vector3());
         const size = bounds.getSize(new THREE.Vector3());
@@ -123,24 +130,22 @@ const GaussianSplatLayer = ({ url }: { url: string }) => {
       .catch((error: unknown) => {
         if (!disposed) {
           console.error("Failed to load Gaussian Splat scene:", error);
+          onLoadError(error);
         }
       });
 
     return () => {
       disposed = true;
-      void Promise.resolve(viewer.dispose()).catch((error: unknown) => {
+      void Promise.resolve(activeViewer.dispose()).catch((error: unknown) => {
         console.error("Failed to dispose Gaussian Splat viewer:", error);
       });
+      setViewer((current) => (current === activeViewer ? null : current));
     };
-  }, [camera, controls, url, viewer]);
+  }, [camera, controls, onLoadError, url]);
 
-  return (
-    <primitive
-      object={viewer}
-      scale={[1, -1, -1]}
-      dispose={null}
-    />
-  );
+  return viewer ? (
+    <primitive object={viewer} scale={[1, -1, -1]} dispose={null} />
+  ) : null;
 };
 
 const Trajectories = ({
@@ -232,9 +237,18 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
   const [viewMode, setViewMode] = useState<SceneViewMode>(
     gaussianUrl ? "gaussian" : "colmap",
   );
+  const [gaussianError, setGaussianError] = useState<string | null>(null);
+
+  const handleGaussianLoadError = useCallback((error: unknown) => {
+    const message =
+      error instanceof Error ? error.message : "Unknown Gaussian loading error";
+    setGaussianError(message);
+    setViewMode("colmap");
+  }, []);
 
   useEffect(() => {
     if (gaussianUrl) {
+      setGaussianError(null);
       setViewMode("gaussian");
     }
   }, [gaussianUrl]);
@@ -272,6 +286,13 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
         </div>
       )}
 
+      {gaussianError && viewMode === "colmap" && (
+        <div className="absolute bottom-4 left-4 z-20 max-w-xl rounded-lg border border-amber-500/40 bg-slate-950/90 px-3 py-2 text-xs text-amber-200 shadow-lg">
+          Gaussian loading failed; showing COLMAP reconstruction instead.
+          <span className="mt-1 block break-words text-amber-100/70">{gaussianError}</span>
+        </div>
+      )}
+
       <Canvas
         dpr={1}
         gl={{
@@ -300,7 +321,11 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
         <ambientLight intensity={0.4} />
 
         {viewMode === "gaussian" && gaussianUrl ? (
-          <GaussianSplatLayer key={gaussianUrl} url={gaussianUrl} />
+          <GaussianSplatLayer
+            key={gaussianUrl}
+            url={gaussianUrl}
+            onLoadError={handleGaussianLoadError}
+          />
         ) : (
           <>
             {densePointCloudUrl && <DensePointCloud url={densePointCloudUrl} />}
