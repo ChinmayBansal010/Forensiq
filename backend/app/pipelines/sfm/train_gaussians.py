@@ -1,4 +1,3 @@
-import logging
 import os
 import random
 from pathlib import Path
@@ -11,9 +10,10 @@ from scipy.spatial import cKDTree
 from gsplat import rasterization
 from gsplat.strategy import DefaultStrategy
 
+from app.core.logger import get_logger
 from app.pipelines.sfm.colmap_io import qvec2rotmat, read_model
 
-logger = logging.getLogger(__name__)
+logger = get_logger()
 
 _SH_C0 = 0.28209479177387814
 
