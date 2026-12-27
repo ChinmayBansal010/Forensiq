@@ -152,7 +152,7 @@ const Depth3DPage: React.FC<{ jobId: string; onBack: () => void }> = ({ jobId, o
                 <button onClick={buildDepth} disabled={starting}
                   className="mt-6 flex items-center gap-2 rounded-xl bg-cyan-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-50">
                   {starting ? <Loader2 className="animate-spin" size={17} /> : <Play size={17} />}
-                  {status.status === "FAILED" ? "Retry depth map" : "Build depth map"}
+                  {starting ? "Building depth map..." : status.status === "FAILED" ? "Retry depth map" : "Build depth map"}
                 </button>
               )}
             </div>
