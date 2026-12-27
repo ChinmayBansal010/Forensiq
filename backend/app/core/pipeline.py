@@ -5,7 +5,6 @@ import time
 from pathlib import Path
 
 from app.core.config import DATA_ROOT
-from app.core.job_manager import update_status
 from app.pipelines.frame_extract.extract import extract_frames
 from app.pipelines.frame_extract.reconstruction_selector import select_reconstruction_frames
 from app.core.logger import get_logger
@@ -212,7 +211,15 @@ def run_pipeline(job_id: str, uid: str):
         update_stage(job_id, "COMPLETED", uid)
         update_job_state(job_id, "COMPLETED", uid)
 
-    except Exception as error:
-        logger.exception("Pipeline failed")
-        update_stage(job_id, "FAILED", uid)
-        update_status(job_id, "FAILED", error=str(error))
+    except Exception:
+        logger.exception("Pipeline failed for job {}", job_id)
+        try:
+            update_job_state(
+                job_id,
+                "FAILED",
+                uid,
+                error="The reconstruction failed. Check the server logs using the job ID.",
+            )
+            update_stage(job_id, "FAILED", uid)
+        except Exception:
+            logger.exception("Could not save failed pipeline state for job {}", job_id)
