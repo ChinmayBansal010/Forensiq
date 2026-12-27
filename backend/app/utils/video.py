@@ -1,16 +1,43 @@
+import os
+import shutil
 import subprocess
 from pathlib import Path
+
 from app.core.logger import get_logger
 
 logger = get_logger()
 
+
+def _resolve_ffmpeg_executable() -> str:
+    configured_path = os.getenv("FFMPEG_EXE")
+    if configured_path:
+        executable = Path(configured_path).expanduser()
+        if executable.is_file():
+            return str(executable.resolve())
+        raise RuntimeError(f"FFMPEG_EXE does not point to a file: {configured_path}")
+
+    executable = shutil.which("ffmpeg")
+    if executable:
+        return executable
+
+    raise RuntimeError(
+        "FFmpeg executable not found. Install FFmpeg and add it to PATH, "
+        "or set FFMPEG_EXE to its executable path."
+    )
+
+
 def normalize_video(
     input_path: Path,
     output_path: Path,
-    fps: int = 30
+    fps: int = 30,
 ):
+    if not input_path.is_file():
+        raise FileNotFoundError(f"Input video does not exist: {input_path}")
+    if fps <= 0:
+        raise ValueError("fps must be greater than zero")
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    ffmpeg_exe = r"C:\tools\ffmpeg\bin\ffmpeg.exe"
+    ffmpeg_exe = _resolve_ffmpeg_executable()
     cmd = [
         ffmpeg_exe,
         "-y",
@@ -18,23 +45,20 @@ def normalize_video(
         "-c:v", "libx264",
         "-pix_fmt", "yuv420p",
         "-r", str(fps),
-        str(output_path)
+        str(output_path),
     ]
 
     logger.info("Normalizing video for OpenCV compatibility")
-    
+
     try:
         subprocess.run(
-            cmd, 
-            stdout=subprocess.DEVNULL, 
-            stderr=subprocess.PIPE, 
+            cmd,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
             check=True,
-            text=True
+            text=True,
         )
-        logger.info(f"Normalized video saved to: {output_path.resolve()}")
-    except FileNotFoundError:
-        logger.error("FFmpeg executable not found. Please ensure FFmpeg is installed and added to PATH.")
-        raise
-    except subprocess.CalledProcessError as e:
-        logger.error(f"FFmpeg process failed with error: {e.stderr}")
+        logger.info("Normalized video saved to: %s", output_path.resolve())
+    except subprocess.CalledProcessError as error:
+        logger.error("FFmpeg process failed: %s", error.stderr)
         raise
