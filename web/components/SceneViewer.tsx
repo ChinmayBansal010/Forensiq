@@ -75,8 +75,8 @@ const GaussianSplatLayer = ({
       gpuAcceleratedSort: false,
       sharedMemoryForWorkers: false,
       integerBasedSort: true,
-      halfPrecisionCovariancesOnGPU: true,
-      maxScreenSpaceSplatSize: 256,
+      halfPrecisionCovariancesOnGPU: false,
+      maxScreenSpaceSplatSize: 128,
       logLevel: 0,
     });
 
