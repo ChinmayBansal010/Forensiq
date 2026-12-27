@@ -34,6 +34,8 @@ const TimelineSlider: React.FC<TimelineSliderProps> = ({
         <div className="flex items-center gap-2">
           <button
             onClick={() => handleFrameChange(0)}
+            aria-label="Go to first frame"
+            title="Go to first frame"
             className="p-2 hover:bg-slate-700 rounded text-slate-300 transition-colors"
           >
             <SkipBack size={16} />
@@ -41,6 +43,8 @@ const TimelineSlider: React.FC<TimelineSliderProps> = ({
 
           <button
             onClick={onTogglePlay}
+            aria-label={isPlaying ? "Pause playback" : "Play playback"}
+            title={isPlaying ? "Pause playback" : "Play playback"}
             className="p-2 bg-blue-600 hover:bg-blue-500 rounded text-white transition-colors"
           >
             {isPlaying ? <Pause size={16} /> : <Play size={16} />}
@@ -48,6 +52,8 @@ const TimelineSlider: React.FC<TimelineSliderProps> = ({
 
           <button
             onClick={() => handleFrameChange(totalFrames - 1)}
+            aria-label="Go to last frame"
+            title="Go to last frame"
             className="p-2 hover:bg-slate-700 rounded text-slate-300 transition-colors"
           >
             <SkipForward size={16} />
