@@ -276,7 +276,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
                 : "text-slate-300 hover:bg-slate-800"
             }`}
           >
-            Gaussian Splats
+            Gaussian splats
           </button>
         )}
         {hasColmapView && (
@@ -304,7 +304,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
 
       {gaussianError && viewMode === "colmap" && (
         <div className="absolute bottom-4 left-4 z-20 max-w-xl rounded-lg border border-amber-500/40 bg-slate-950/90 px-3 py-2 text-xs text-amber-200 shadow-lg">
-          Gaussian loading failed; showing COLMAP reconstruction instead.
+          Couldn't load Gaussian splats. Showing the COLMAP reconstruction instead.
           <span className="mt-1 block break-words text-amber-100/70">{gaussianError}</span>
         </div>
       )}
