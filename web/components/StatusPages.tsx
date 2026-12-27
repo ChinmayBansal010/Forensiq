@@ -1,6 +1,6 @@
 import React from "react";
-import { Link } from "lucide-react";
-import { Activity, ArrowLeft, ArrowRight, BadgeCheck, CircleAlert, Compass, Fingerprint, LockKeyhole, Radar, RefreshCw, ScanLine, ShieldX, WifiOff } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Compass, Fingerprint, LockKeyhole, Radar, ScanLine, ShieldX } from "lucide-react";
 
 const PageActions: React.FC<{ secondaryLabel?: string }> = ({ secondaryLabel = "Go back" }) => (
   <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
