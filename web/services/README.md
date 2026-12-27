@@ -1,1 +1,0 @@
-This folder contains service modules (API clients, auth, analytics, data-fetching utilities). Place services as separate files (e.g. apiClient.js, authService.js) and export them from an index file for easy imports.
