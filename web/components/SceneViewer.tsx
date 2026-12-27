@@ -36,7 +36,7 @@ const ScenePoints = ({ points }: { points: SceneData["points"] }) => {
   return (
     <points geometry={geometry} frustumCulled>
       <pointsMaterial
-        size={0.55}
+        size={0.22}
         vertexColors
         sizeAttenuation
         transparent={false}
