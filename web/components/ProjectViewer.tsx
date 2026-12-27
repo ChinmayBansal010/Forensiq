@@ -320,8 +320,7 @@ const ProjectViewer: React.FC<ProjectViewerProps> = ({ jobId, onBack, onDepthCli
 
       {/* Custom Fonts */}
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&display=swap');
-      `}</style>
+        `}</style>
     </div>
   );
 };
