@@ -81,7 +81,7 @@ const GaussianSplatLayer = ({
       freeIntermediateSplatData: true,
       antialiased: true,
       halfPrecisionCovariancesOnGPU: false,
-      maxScreenSpaceSplatSize: 96,
+      maxScreenSpaceSplatSize: 128,
       logLevel: 0,
     });
 
@@ -92,7 +92,7 @@ const GaussianSplatLayer = ({
         format: SceneFormat.KSplat,
         showLoadingUI: false,
         progressiveLoad: false,
-        splatAlphaRemovalThreshold: 8,
+        splatAlphaRemovalThreshold: 1,
       })
       .then(() => {
         if (disposed || !activeViewer.splatMesh) return;
