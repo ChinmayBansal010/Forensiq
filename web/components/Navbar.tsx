@@ -11,10 +11,10 @@ import { useNavigate, useLocation, Link } from "react-router-dom";
 
 interface NavbarProps {
   isLoggedIn: boolean;
-  onSign out: () => void;
+  onLogout: () => void;
 }
 
-const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onSign out }) => {
+const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogout }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -147,7 +147,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onSign out }) => {
                 </div>
 
                 <button
-                  onClick={onSign out}
+                  onClick={onLogout}
                   title="Sign out"
                   aria-label="Sign out"
                   className="p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-900/20 transition-all"
@@ -230,7 +230,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onSign out }) => {
 
                 <button
                   onClick={() => {
-                    onSign out();
+                    onLogout();
                     setMobileMenuOpen(false);
                   }}
                   className="w-full px-4 py-3 rounded-lg text-left text-sm font-bold text-red-400 hover:bg-red-900/20 transition-all"
