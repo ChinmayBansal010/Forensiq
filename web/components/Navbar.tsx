@@ -4,7 +4,6 @@ import {
   User,
   LogOut,
   Mail,
-  Shield,
   Menu,
   X,
 } from "lucide-react";
