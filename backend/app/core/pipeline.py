@@ -39,7 +39,7 @@ def _convert_gaussian_ply_to_ksplat(input_path: Path, output_path: Path):
             str(converter_script),
             str(input_path),
             str(output_path),
-            "1",
+            "0",
             "1",
         ],
         cwd=project_root,
