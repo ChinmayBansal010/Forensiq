@@ -23,12 +23,12 @@ const Auth: React.FC = () => {
     setError(null);
 
     if (!email.trim() || !password) {
-      setError("Email and password are required.");
+      setError("Enter your email and password.");
       return;
     }
 
     if (!isLogin && password.length < 6) {
-      setError("Password must be at least 6 characters.");
+      setError("Use at least 6 characters for your password.");
       return;
     }
 
@@ -42,11 +42,11 @@ const Auth: React.FC = () => {
         navigate("/auth?mode=login");
       }
     } catch (err: any) {
-      if (err.code === "auth/invalid-email") setError("Invalid email address.");
-      else if (err.code === "auth/user-not-found") setError("No account found with this email.");
-      else if (err.code === "auth/wrong-password" || err.code === "auth/invalid-credential") setError("Incorrect email or password.");
-      else if (err.code === "auth/email-already-in-use") setError("Email already registered.");
-      else setError("Authentication failed. Try again.");
+      if (err.code === "auth/invalid-email") setError("Enter a valid email address.");
+      else if (err.code === "auth/user-not-found") setError("We couldn't find an account with that email.");
+      else if (err.code === "auth/wrong-password" || err.code === "auth/invalid-credential") setError("The email or password is incorrect.");
+      else if (err.code === "auth/email-already-in-use") setError("An account with this email already exists.");
+      else setError("We couldn't complete that request. Try again.");
     } finally {
       setLoading(false);
     }
@@ -60,7 +60,7 @@ const Auth: React.FC = () => {
         <section className="hidden md:block">
           <div className="mb-6 flex items-center gap-3"><span className="h-px w-8 bg-blue-500" /><p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Forensiq / Workspace access</p></div>
           <h1 className="max-w-xl text-5xl font-semibold leading-[1.12] tracking-tight text-white">Turn video into <span className="text-blue-400">3D scenes.</span></h1>
-          <p className="mt-6 max-w-lg text-base leading-7 text-slate-400">Access your reconstruction workspace to manage jobs, review generated scenes, and inspect depth-based outputs.</p>
+          <p className="mt-6 max-w-lg text-base leading-7 text-slate-400">Sign in to manage your videos, review reconstructed scenes, and view depth results.</p>
           <div className="mt-10 flex flex-wrap gap-x-6 gap-y-2 border-t border-[#26364d] pt-5 text-xs font-medium uppercase tracking-wide text-slate-500"><span>COLMAP</span><span>Gaussian Splatting</span><span>Depth Anything V2</span></div>
         </section>
 
@@ -68,7 +68,7 @@ const Auth: React.FC = () => {
           <div className="mb-8">
             <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-blue-300">{isLogin ? "Account access" : "New account"}</p>
             <h2 className="text-2xl font-semibold tracking-tight text-white">{isLogin ? "Sign in" : "Create your account"}</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-400">{isLogin ? "Enter your account details to continue." : "Create an account to access the Forensiq workspace."}</p>
+            <p className="mt-2 text-sm leading-6 text-slate-400">{isLogin ? "Sign in to manage your reconstructions." : "Create an account to upload videos and review reconstructed scenes."}</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
@@ -80,7 +80,7 @@ const Auth: React.FC = () => {
             <div>
               <label htmlFor="auth-password" className="mb-2 block text-sm font-medium text-slate-300">Password</label>
               <div className="relative">
-                <input id="auth-password" type={showPassword ? "text" : "password"} autoComplete={isLogin ? "current-password" : "new-password"} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" className={fieldClass + " pr-12"} />
+                <input id="auth-password" type={showPassword ? "text" : "password"} autoComplete={isLogin ? "current-password" : "new-password"} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password" className={fieldClass + " pr-12"} />
                 <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute inset-y-0 right-0 flex items-center px-4 text-slate-500 transition-colors hover:text-blue-300">
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -92,7 +92,7 @@ const Auth: React.FC = () => {
 
             <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-md border border-blue-500 bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:border-blue-400 hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60">
               {loading && <Loader2 size={17} className="animate-spin" />}
-              {loading ? "Please wait..." : isLogin ? "Sign in" : "Create account"}
+              {loading ? (isLogin ? "Signing in..." : "Creating account...") : isLogin ? "Sign in" : "Create account"}
             </button>
           </form>
 
