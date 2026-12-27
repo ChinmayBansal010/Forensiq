@@ -264,9 +264,9 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
 
   return (
     <div className="relative h-full min-h-0 w-full min-w-0 overflow-hidden">
-      {gaussianUrl && hasColmapView && (
+      {hasColmapView && (
         <div className="absolute left-4 top-4 z-20 flex items-center gap-1 rounded-xl border border-slate-700/70 bg-slate-950/90 p-1 shadow-xl backdrop-blur">
-          <button
+          {gaussianUrl && <button
             type="button"
             onClick={() => setViewMode("gaussian")}
             aria-pressed={viewMode === "gaussian"}
@@ -277,7 +277,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
             }`}
           >
             Gaussian Splats
-          </button>
+          </button>}
           <button
             type="button"
             onClick={() => setViewMode("colmap")}
