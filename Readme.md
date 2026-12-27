@@ -234,10 +234,10 @@ Keep `ANTHROPIC_API_KEY` on the backend only. Never add it to a `VITE_*` variabl
 
 The web client optionally uses Firebase App Check with reCAPTCHA Enterprise. Register the web app in Firebase Console, configure the matching site key as `VITE_FIREBASE_APPCHECK_SITE_KEY` in the frontend environment, and deploy the frontend. Once valid tokens are being sent, set `APP_CHECK_REQUIRED=true` in the backend environment. Register and enforce App Check for the Firebase services used by the project after checking the Firebase Console metrics.
 
-Deploy the repository's Firestore rules with:
+Set `FIREBASE_PROJECT_ID` to the project ID shown in Firebase Console, then deploy the repository's Firestore rules with:
 
 ```bash
-firebase deploy --only firestore:rules --project <firebase-project-id>
+firebase deploy --only firestore:rules --project "$FIREBASE_PROJECT_ID"
 ```
 
 Those rules allow users to read only their own job documents; browser-side create, update, and delete operations are denied. The backend uses the Firebase Admin SDK for those operations.
