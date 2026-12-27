@@ -107,12 +107,12 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
   const currentStageIndex = allStages.findIndex(s => s.key === stage);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-blue-950 to-slate-950 flex items-center justify-center px-6 py-12 relative overflow-hidden">
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center px-6 py-12 relative overflow-hidden">
       
       {/* Animated Background */}
       <div className="absolute inset-0 overflow-hidden">
         <motion.div
-          className="absolute top-1/4 -left-20 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl"
+          className="absolute top-1/4 -left-20 w-80 h-80 bg-blue-500/5 rounded-full blur-3xl"
           animate={{
             x: [0, 100, 0],
             y: [0, 50, 0],
@@ -121,7 +121,7 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
           transition={{ duration: 20, repeat: Infinity, ease: "easeInOut" }}
         />
         <motion.div
-          className="absolute bottom-1/4 -right-20 w-96 h-96 bg-violet-500/10 rounded-full blur-3xl"
+          className="absolute bottom-1/4 -right-20 w-80 h-80 bg-slate-500/5 rounded-full blur-3xl"
           animate={{
             x: [0, -100, 0],
             y: [0, -50, 0],
@@ -140,14 +140,14 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
           className="text-center mb-12"
         >
           <motion.div
-            className="inline-flex items-center justify-center w-20 h-20 mb-6 rounded-full bg-gradient-to-br from-blue-500 to-violet-600 shadow-2xl"
+            className="inline-flex items-center justify-center w-20 h-20 mb-6 rounded-full bg-blue-600 shadow-2xl"
             animate={{ rotate: 360 }}
             transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
           >
             <Sparkles className="w-10 h-10 text-white" />
           </motion.div>
           
-          <h1 className="text-4xl md:text-5xl font-black text-white mb-3 bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-violet-400 to-blue-400" style={{ fontFamily: '"Orbitron", monospace' }}>
+          <h1 className="text-4xl md:text-5xl font-black text-white mb-3 text-blue-300" style={{ fontFamily: '"Orbitron", monospace' }}>
             Processing Reconstruction
           </h1>
           <p className="text-slate-400 font-mono text-sm">
@@ -172,7 +172,7 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
 
             <div className="relative w-full h-4 bg-slate-800/50 rounded-full overflow-hidden border border-slate-700/50">
               <motion.div
-                className="absolute inset-y-0 left-0 bg-gradient-to-r from-blue-500 via-violet-500 to-blue-500 rounded-full"
+                className="absolute inset-y-0 left-0 bg-blue-500 rounded-full"
                 initial={{ width: 0 }}
                 animate={{ width: `${progress}%` }}
                 transition={{ duration: 0.8, ease: "easeOut" }}
@@ -195,7 +195,7 @@ const ProcessingView: React.FC<ProcessingViewProps> = ({
 
           {/* Stage Timeline */}
           <div className="relative">
-            <div className="absolute left-6 top-0 bottom-0 w-0.5 bg-gradient-to-b from-blue-500/50 via-violet-500/50 to-transparent" />
+            <div className="absolute left-6 top-0 bottom-0 w-0.5 bg-blue-500/30" />
             
             <div className="space-y-4">
               {allStages.map((stageItem, index) => {
