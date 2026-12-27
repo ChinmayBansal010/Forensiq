@@ -90,7 +90,7 @@ const Chatbot: React.FC = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 1,
-      text: "Hey there! 👋 I'm ForensiQ Assistant, your AI guide for 3D reconstruction! Ask me about scene visualization, object tracking, or any feature you'd like to explore. Let's make something amazing together!",
+      text: "I'm the Forensiq assistant. Ask about video uploads, 3D reconstruction, object tracking, or using the scene viewer.",
       isUser: false,
       timestamp: new Date(),
     },
@@ -134,7 +134,7 @@ const Chatbot: React.FC = () => {
       }
 
       // For complex queries, use AI with enhanced context
-      const systemPrompt = `You are ForensiQ AI Assistant, an expert chatbot for the ForensiQ platform - a forensic-grade 3D reconstruction system.
+      const systemPrompt = `You are Forensiq assistant Assistant, an expert chatbot for the ForensiQ platform - a forensic-grade 3D reconstruction system.
 
 PLATFORM OVERVIEW:
 ForensiQ transforms videos into detailed 3D scenes with millimeter precision using COLMAP reconstruction and YOLOv8 object detection.
@@ -278,10 +278,10 @@ Current conversation context: User is exploring ForensiQ and may be on any page 
 
   // Quick action suggestions
   const quickActions = [
-    { text: "📤 How do I upload?", query: "How do I upload a video?" },
-    { text: "🎯 What are trajectories?", query: "What are object trajectories?" },
-    { text: "🌟 Show me features", query: "What features does ForensiQ have?" },
-    { text: "💡 Quick guide", query: "Give me a quick guide to using ForensiQ" },
+    { text: "How do I upload a video?", query: "How do I upload a video?" },
+    { text: "What are object trajectories?", query: "What are object trajectories?" },
+    { text: "What can Forensiq do?", query: "What features does ForensiQ have?" },
+    { text: "Show me how to get started", query: "Give me a quick guide to using ForensiQ" },
   ];
 
   const handleQuickAction = (query: string) => {
@@ -297,7 +297,7 @@ Current conversation context: User is exploring ForensiQ and may be on any page 
         whileHover={{ scale: 1.1, rotate: 5 }}
         whileTap={{ scale: 0.9 }}
         onClick={() => setIsOpen(!isOpen)}
-        aria-label="Open chatbot"
+        aria-label="Open Forensiq assistant"
       >
         <MessageCircle size={28} />
         {unreadCount > 0 && (
@@ -339,11 +339,11 @@ Current conversation context: User is exploring ForensiQ and may be on any page 
                 </motion.div>
                 <div>
                   <span className="forensiq-chatbot-title">
-                    ForensiQ AI
+                    Forensiq assistant
                     <Sparkles size={14} className="forensiq-chatbot-sparkle" />
                   </span>
                   <span className="forensiq-chatbot-status">
-                    {isTyping ? 'Typing...' : 'Online • AI Powered'}
+                    {isTyping ? 'Typing...' : 'Online'}
                   </span>
                 </div>
               </div>
@@ -351,14 +351,14 @@ Current conversation context: User is exploring ForensiQ and may be on any page 
                 <button
                   onClick={() => setIsMinimized(!isMinimized)}
                   className="forensiq-chatbot-control-btn"
-                  title={isMinimized ? 'Maximize' : 'Minimize'}
+                  title={isMinimized ? 'Expand chat' : 'Minimize chat'}
                 >
                   {isMinimized ? <Maximize2 size={18} /> : <Minimize2 size={18} />}
                 </button>
                 <button
                   onClick={() => setIsOpen(false)}
                   className="forensiq-chatbot-control-btn"
-                  title="Close"
+                  title="Close chat"
                 >
                   <X size={18} />
                 </button>
@@ -445,13 +445,14 @@ Current conversation context: User is exploring ForensiQ and may be on any page 
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
                       onKeyDown={handleKeyDown}
-                      placeholder="Ask me anything about ForensiQ..."
+                      placeholder="Ask about Forensiq..."
                       className="forensiq-chatbot-textarea"
                       maxRows={4}
                       minRows={1}
                     />
                     <motion.button
                       onClick={handleSend}
+                      aria-label="Send message"
                       disabled={!input.trim() || isTyping}
                       whileHover={{ scale: input.trim() && !isTyping ? 1.05 : 1 }}
                       whileTap={{ scale: input.trim() && !isTyping ? 0.95 : 1 }}
@@ -461,7 +462,7 @@ Current conversation context: User is exploring ForensiQ and may be on any page 
                     </motion.button>
                   </div>
                   <p className="forensiq-chatbot-hint">
-                    Press <kbd className="forensiq-chatbot-kbd">Enter</kbd> to send • Powered by Claude AI
+                    Press <kbd className="forensiq-chatbot-kbd">Enter</kbd> to send
                   </p>
                 </div>
               </>
