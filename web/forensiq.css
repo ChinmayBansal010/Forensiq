@@ -124,3 +124,25 @@ h1 { font-weight: 700; line-height: 1.08; }
 h2 { font-weight: 650; line-height: 1.15; }
 h3, h4 { font-weight: 600; line-height: 1.25; }
 p { text-wrap: pretty; }
+
+/* Dashboard palette aligned with the Forensiq navigation and auth surfaces */
+.dashboard-upload-panel {
+  background-color: #101f33 !important;
+  border-color: #34577f !important;
+  color: #e8f1ff;
+}
+.dashboard-upload-panel:hover {
+  background-color: #132943 !important;
+  border-color: #4b91d0 !important;
+}
+.dashboard-upload-panel h2 { color: #f8fbff; }
+.dashboard-upload-panel p:first-of-type { color: #c1d2e7; }
+.dashboard-stats {
+  background: #111d30 !important;
+  border-color: #29486f !important;
+}
+.dashboard-stats > div + div { border-left-color: #2d4564; }
+.dashboard-stats > div:nth-child(1) p:last-child { color: #dbeafe; }
+.dashboard-stats > div:nth-child(2) p:last-child { color: #5ee0b4; }
+.dashboard-stats > div:nth-child(3) p:last-child { color: #67d5f5; }
+.dashboard-stats > div:nth-child(4) p:last-child { color: #fb8b9b; }
