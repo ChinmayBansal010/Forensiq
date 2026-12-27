@@ -1,1 +1,0 @@
-This folder contains React/Vue/Svelte components for the web frontend. Add component files (e.g. Button.jsx, Header.vue) here. Keep one index file per subdirectory to re-export components where appropriate.
