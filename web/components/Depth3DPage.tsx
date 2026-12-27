@@ -139,20 +139,20 @@ const Depth3DPage: React.FC<{ jobId: string; onBack: () => void }> = ({ jobId, o
               <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-300">
                 {status.status === "RUNNING" ? <Loader2 className="animate-spin" size={30} /> : <Play size={28} />}
               </div>
-              <h2 className="text-xl font-bold">{status.status === "RUNNING" ? "Building Depth 3D" : status.status === "FAILED" ? "Depth generation failed" : "No depth map built yet"}</h2>
+              <h2 className="text-xl font-bold">{status.status === "RUNNING" ? "Building depth map" : status.status === "FAILED" ? "Depth generation failed" : "No depth map yet"}</h2>
               <p className="mt-2 text-sm leading-6 text-slate-400">
                 {status.status === "RUNNING"
-                  ? "Depth Anything is processing the registered COLMAP images. You can leave this page; the result will remain available."
+                  ? "The depth model is processing the registered COLMAP images. You can leave this page; the result will be available here."
                   : status.status === "FAILED"
-                    ? status.error || "An error occurred while generating the depth model."
-                    : "Generate an independent 3D depth reconstruction. This does not rerun or modify COLMAP or Gaussian Splatting."}
+                    ? status.error || "We couldn't generate the depth map."
+                    : "Build a separate depth view. This won't rerun or change the COLMAP or Gaussian Splatting results."}
               </p>
               {error && <p className="mt-3 text-xs text-red-300">{error}</p>}
               {status.status !== "RUNNING" && (
                 <button onClick={buildDepth} disabled={starting}
                   className="mt-6 flex items-center gap-2 rounded-xl bg-cyan-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-50">
                   {starting ? <Loader2 className="animate-spin" size={17} /> : <Play size={17} />}
-                  {status.status === "FAILED" ? "Retry Build Depth Map" : "Build Depth Map"}
+                  {status.status === "FAILED" ? "Retry depth map" : "Build depth map"}
                 </button>
               )}
             </div>
@@ -161,7 +161,7 @@ const Depth3DPage: React.FC<{ jobId: string; onBack: () => void }> = ({ jobId, o
 
         {cloudUrl && (
           <div className="absolute bottom-5 left-5 rounded-xl border border-slate-700 bg-slate-950/85 px-4 py-3 text-xs text-slate-300 backdrop-blur">
-            <div className="font-semibold text-white">Depth 3D reconstruction</div>
+            <div className="font-semibold text-white">Depth map</div>
             <div className="mt-1">{status.images_processed} images · {status.point_count?.toLocaleString()} points · {status.duration_seconds}s</div>
           </div>
         )}
