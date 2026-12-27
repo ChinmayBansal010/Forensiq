@@ -58,7 +58,7 @@ def normalize_video(
             check=True,
             text=True,
         )
-        logger.info("Normalized video saved to: %s", output_path.resolve())
+        logger.info(f"Normalized video saved to: {output_path.resolve()}")
     except subprocess.CalledProcessError as error:
         logger.error("FFmpeg process failed: %s", error.stderr)
         raise
