@@ -112,10 +112,10 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
       {/* Animated Grid Background */}
       <canvas
         ref={canvasRef}
-        className="absolute inset-0 opacity-40"
+        className="absolute inset-0 opacity-15"
         style={{
           background:
-            "radial-gradient(ellipse at top, #1e293b 0%, #0a0e1a 100%)",
+            #0a0e1a,
         }}
       />
 
@@ -130,9 +130,9 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
       />
 
       {/* Gradient Orbs */}
-      <div className="absolute top-20 right-20 w-96 h-96 bg-blue-500/20 rounded-full blur-[120px] animate-pulse" />
+      <div className="absolute top-20 right-20 w-80 h-80 bg-blue-500/5 rounded-full blur-[100px]" />
       <div
-        className="absolute bottom-20 left-20 w-96 h-96 bg-violet-500/20 rounded-full blur-[120px] animate-pulse"
+        className="absolute bottom-20 left-20 w-80 h-80 bg-slate-500/5 rounded-full blur-[100px]"
         style={{ animationDelay: "1s" }}
       />
 
@@ -235,7 +235,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
             </div>
             <div className="text-center border-x border-slate-800">
               <div
-                className="text-4xl font-black text-violet-400 mb-2"
+                className="text-4xl font-black text-blue-300 mb-2"
                 style={{ fontFamily: '"Orbitron", monospace' }}
               >
                 &lt;2<span className="text-2xl">mm</span>
@@ -246,7 +246,7 @@ const Home: React.FC<HomeProps> = ({ onGetStarted }) => {
             </div>
             <div className="text-center">
               <div
-                className="text-4xl font-black text-pink-400 mb-2"
+                className="text-4xl font-black text-blue-300 mb-2"
                 style={{ fontFamily: '"Orbitron", monospace' }}
               >
                 24/7
