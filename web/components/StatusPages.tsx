@@ -1,8 +1,6 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link } from "lucide-react";
 import { Activity, ArrowLeft, ArrowRight, BadgeCheck, CircleAlert, Compass, Fingerprint, LockKeyhole, Radar, RefreshCw, ScanLine, ShieldX, WifiOff } from "lucide-react";
-
-type ErrorPageProps = { title?: string; message?: string; onRetry?: () => void };
 
 const PageActions: React.FC<{ secondaryLabel?: string }> = ({ secondaryLabel = "Go back" }) => (
   <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
@@ -82,38 +80,6 @@ export const AccessDeniedPage: React.FC = () => (
   </main>
 );
 
-export const ErrorPage: React.FC<ErrorPageProps> = ({title="Something went wrong.",message="We couldn't complete that request. Try again or return to your workspace.",onRetry}) => (
-  <main className="relative min-h-screen overflow-hidden bg-[#0b120e] px-5 py-12 text-white">
-    <div className="mx-auto flex min-h-[calc(100vh-6rem)] max-w-6xl flex-col">
-      <div className="flex items-center justify-between"><BrandMark/><span className="font-mono text-[10px] tracking-widest text-[#718477]">Application error</span></div>
-      <div className="my-auto grid items-center gap-12 py-16 lg:grid-cols-[1.1fr_.9fr]">
-        <section>
-          <div className="inline-flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-amber-300"><CircleAlert size={15}/> Application error</div>
-          <h1 className="mt-7 text-4xl font-semibold leading-tight tracking-[-.04em] sm:text-6xl">{title}</h1>
-          <p className="mt-5 max-w-xl text-base leading-7 text-[#a7b8a9]">{message}</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            {onRetry && <button onClick={onRetry} className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-3 text-sm font-bold text-[#201608] transition hover:bg-amber-400"><RefreshCw size={16}/> Try again</button>}
-            <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-lg border border-[#304438] bg-[#111b14] px-5 py-3 text-sm font-semibold text-slate-200 hover:border-slate-500"><ArrowRight size={16}/> Back to dashboard</Link>
-          </div>
-        </section>
-        <section className="rounded-2xl border border-[#34404d] bg-[#142018] p-6 shadow-2xl sm:p-8">
-          <div className="flex items-center justify-between border-b border-[#26382d] pb-5"><div className="flex items-center gap-2 text-sm font-semibold"><Activity size={17} className="text-amber-300"/> Error details</div><span className="rounded bg-amber-500/10 px-2 py-1 font-mono text-[9px] text-amber-300">Check this</span></div>
-          <div className="my-8 flex items-center gap-4"><div className="flex h-14 w-14 items-center justify-center rounded-xl border border-amber-400/20 bg-amber-400/10 text-amber-300"><WifiOff size={25}/></div><div><p className="font-mono text-3xl font-semibold tracking-tight">500</p><p className="mt-1 text-xs text-[#879b8b]">Internal error</p></div></div>
-          <div className="space-y-4 font-mono text-xs">
-            <div className="flex justify-between gap-4"><span className="text-[#879b8b]">Request</span><span className="text-[#c8d6c9]">Not completed</span></div>
-            <div className="h-px bg-[#19271d]"/>
-            <div className="flex justify-between gap-4"><span className="text-[#879b8b]">Workspace</span><span className="text-emerald-300">Available</span></div>
-            <div className="h-px bg-[#19271d]"/>
-            <div className="flex justify-between gap-4"><span className="text-[#879b8b]">Next step</span><span className="text-amber-300">Try again or return</span></div>
-          </div>
-          <p className="mt-7 rounded-lg bg-[#0d1711] p-3 text-xs leading-5 text-[#879b8b]">Your project data has not been deleted. Try again or return to the dashboard.</p>
-        </section>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#26382d] pt-5 text-[10px] tracking-widest text-[#718477]"><span>Forensiq / Error details</span><span>Error code 500 · INTERNAL_ERROR</span></div>
-    </div>
-  </main>
-);
-
 export const LoadingScreen: React.FC<{message?:string}> = ({message="Preparing your workspace"}) => (
   <main role="status" aria-live="polite" className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#08120d] px-6 text-white">
     <div className="absolute inset-0 opacity-20" style={{backgroundImage:"linear-gradient(rgba(76,124,180,.15) 1px,transparent 1px),linear-gradient(90deg,rgba(76,124,180,.15) 1px,transparent 1px)",backgroundSize:"48px 48px"}}/>
@@ -130,20 +96,6 @@ export const LoadingScreen: React.FC<{message?:string}> = ({message="Preparing y
       <style>{'@keyframes loadingbar{0%{transform:translateX(-110%)}100%{transform:translateX(330%)}}'}</style>
     </div>
   </main>
-);
-
-export const EmptyState: React.FC<{title:string;message:string;actionLabel?:string;onAction?:()=>void}> = ({title,message,actionLabel,onAction}) => (
-  <div className="relative flex min-h-[340px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-[#29445f] bg-[#0d1927] px-6 py-12 text-center">
-    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-blue-400/70 to-transparent"/>
-    <div className="relative mb-6 flex h-24 w-24 items-center justify-center rounded-2xl border border-[#347b59]/25 bg-[#122943] text-[#65d7a6]">
-      <div className="absolute -inset-3 animate-pulse rounded-[1.5rem] border border-[#347b59]/10"/>
-      <ScanLine size={38} strokeWidth={1.3}/>
-    </div>
-    <p className="text-[10px] font-semibold uppercase tracking-[.25em] text-[#65d7a6]">No records</p>
-    <h2 className="mt-3 text-2xl font-semibold tracking-tight text-white">{title}</h2>
-    <p className="mt-2 max-w-md text-sm leading-6 text-[#a7b8a9]">{message}</p>
-    {actionLabel && onAction && <button onClick={onAction} className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#17875a] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#17875a]"><BadgeCheck size={16}/>{actionLabel}</button>}
-  </div>
 );
 
 export default NotFoundPage;
