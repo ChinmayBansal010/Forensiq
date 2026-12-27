@@ -169,7 +169,7 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
     scene_extent = max(float(np.linalg.norm(np.ptp(means, axis=0))), 1e-6)
     max_scale = scene_extent * float(os.getenv("GSPLAT_EXPORT_MAX_SCALE_RATIO", "0.025"))
     max_anisotropy = float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "20.0"))
-    min_opacity = float(os.getenv("GSPLAT_EXPORT_MIN_OPACITY", "0.02"))
+    min_opacity = float(os.getenv("GSPLAT_EXPORT_MIN_OPACITY", "0.005"))
 
     finite = (
         np.isfinite(means).all(axis=1)
