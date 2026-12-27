@@ -1,24 +1,18 @@
 :root {
   color-scheme: dark;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  background: #0b0d10;
+  background: #080f1b;
   color: #e5e7eb;
 }
 
 html, body, #root {
   min-height: 100%;
-  background: #0b0d10;
+  background: #080f1b;
 }
 
 body {
   margin: 0;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-}
-
-[class*="bg-gradient"],
-[style*="linear-gradient"],
-[style*="radial-gradient"] {
-  background-image: none !important;
 }
 
 [class*="blur-"] {
@@ -28,10 +22,6 @@ body {
 [class*="backdrop-blur"] {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
-}
-
-[class*="shadow-"] {
-  box-shadow: none !important;
 }
 
 [class*="violet"],
@@ -101,3 +91,14 @@ h1, h2, h3, h4,
 .dashboard-stats > div:nth-child(odd){border-left:0;padding-left:0}
 .dashboard-stats > div:nth-child(n+3){border-top:1px solid #29313b;padding-top:.9rem}
 }
+
+:root { background: #080f1b; }
+html, body, #root { background: #080f1b; }
+.dashboard-stats { border-color: #203b60 !important; background: #0d1929 !important; }
+.dashboard-upload-panel { background: #0d1929 !important; border-color: #315783 !important; }
+.dashboard-upload-panel:hover { border-color: #60a5fa !important; }
+.dashboard-upload-panel svg { color: #93c5fd; }
+.dashboard-stats > div:nth-child(1) p:last-child { color: #93c5fd; }
+.dashboard-stats > div:nth-child(2) p:last-child { color: #34d399; }
+.dashboard-stats > div:nth-child(3) p:last-child { color: #38bdf8; }
+.dashboard-stats > div:nth-child(4) p:last-child { color: #f87171; }
