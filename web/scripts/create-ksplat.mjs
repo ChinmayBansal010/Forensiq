@@ -3,14 +3,15 @@ import path from "node:path";
 import * as THREE from "three";
 import * as GaussianSplats3D from "@mkkellogg/gaussian-splats-3d";
 
-const [inputPath, outputPath, compressionArg, alphaArg] = process.argv.slice(2);
+const [inputPath, outputPath, compressionArg, alphaArg, shDegreeArg] = process.argv.slice(2);
 
 if (!inputPath || !outputPath) {
-  throw new Error("Usage: node create-ksplat.mjs <input.ply> <output.ksplat> [compression=1] [alphaThreshold=1]");
+  throw new Error("Usage: node create-ksplat.mjs <input.ply> <output.ksplat> [compression=0] [alphaThreshold=1] [shDegree=2]");
 }
 
 const compressionLevel = Number(compressionArg ?? 0);
 const alphaRemovalThreshold = Number(alphaArg ?? 1);
+const outputShDegree = Number(shDegreeArg ?? 2);
 
 if (![0, 1, 2].includes(compressionLevel)) {
   throw new Error("Compression level must be 0, 1, or 2.");
@@ -18,6 +19,10 @@ if (![0, 1, 2].includes(compressionLevel)) {
 
 if (!Number.isFinite(alphaRemovalThreshold) || alphaRemovalThreshold < 0 || alphaRemovalThreshold > 255) {
   throw new Error("Alpha removal threshold must be between 0 and 255.");
+}
+
+if (!Number.isInteger(outputShDegree) || outputShDegree < 0 || outputShDegree > 2) {
+  throw new Error("The current KSPLAT viewer supports output SH degrees 0, 1, or 2.");
 }
 
 const fileData = fs.readFileSync(inputPath);
@@ -42,8 +47,21 @@ const vertexCount = Number(vertexMatch[1]);
 const propertyLines = header
   .split(/\r?\n/)
   .filter((line) => line.startsWith("property "));
-if (propertyLines.length !== 17) {
-  throw new Error(`Expected 17 Gaussian properties, found ${propertyLines.length}.`);
+const restPropertyCount = propertyLines.filter((line) =>
+  /^property float f_rest_\d+$/.test(line),
+).length;
+if (restPropertyCount % 3 !== 0) {
+  throw new Error("Gaussian PLY has an incomplete set of SH color coefficients.");
+}
+const sourceShBasisCount = restPropertyCount / 3 + 1;
+const sourceShDegree = Math.round(Math.sqrt(sourceShBasisCount)) - 1;
+if (
+  sourceShDegree < 0 ||
+  sourceShDegree > 3 ||
+  (sourceShDegree + 1) ** 2 !== sourceShBasisCount ||
+  propertyLines.length !== 14 + 3 * sourceShBasisCount
+) {
+  throw new Error("Gaussian PLY properties do not match a supported SH degree 0 through 3.");
 }
 if (
   propertyLines[0] !== "property float x" ||
@@ -88,7 +106,7 @@ const sceneCenter = new THREE.Vector3(
 
 const splatArray = GaussianSplats3D.PlyParser.parseToUncompressedSplatArray(
   fileBufferData,
-  0,
+  outputShDegree,
 );
 
 const generator = GaussianSplats3D.SplatBufferGenerator.getStandardGenerator(
@@ -106,5 +124,5 @@ fs.writeFileSync(outputPath, Buffer.from(splatBuffer.bufferData));
 
 const outputSize = fs.statSync(outputPath).size;
 process.stdout.write(
-  `Converted ${splatArray.splatCount ?? "Gaussian"} splats to KSPLAT: ${outputSize} bytes\n`,
+  `Converted ${splatArray.splatCount ?? "Gaussian"} splats to KSPLAT (SH degree ${Math.min(outputShDegree, sourceShDegree)}): ${outputSize} bytes\n`,
 );

@@ -1,9 +1,12 @@
 import React, { useMemo, useEffect, useState, useCallback } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
-import { DropInViewer, SceneFormat } from "@mkkellogg/gaussian-splats-3d";
+import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
+import { GaussianSplatPLYLoader } from "three/addons/loaders/GaussianSplatPLYLoader.js";
+import { KSPLATLoader } from "three/addons/loaders/KSPLATLoader.js";
+import { GaussianSplat } from "three/addons/objects/GaussianSplat.js";
 import * as THREE from "three";
+import * as THREE_WEBGPU from "three/webgpu";
 import { SceneData, Trajectory } from "../types";
 import { CameraFrustums } from "./CameraFrustums";
 import { fetchAuthenticatedBlob } from "../services/api";
@@ -89,56 +92,66 @@ const DensePointCloud = ({ url }: { url: string }) => {
 
 const GaussianSplatLayer = ({
   url,
+  shDegree,
   onLoadError,
 }: {
   url: string;
+  shDegree: number;
   onLoadError: (error: unknown) => void;
 }) => {
   const { camera } = useThree();
   const controls = useThree((state) => state.controls);
-  const [viewer, setViewer] = useState<DropInViewer | null>(null);
+  const [splatMesh, setSplatMesh] = useState<GaussianSplat | null>(null);
 
   useEffect(() => {
     let disposed = false;
-    let assetObjectUrl: string | null = null;
-    const activeViewer = new DropInViewer({
-      gpuAcceleratedSort: false,
-      sharedMemoryForWorkers: false,
-      integerBasedSort: true,
-      enableSIMDInSort: true,
-      ignoreDevicePixelRatio: true,
-      optimizeSplatData: true,
-      freeIntermediateSplatData: true,
-      antialiased: true,
-      halfPrecisionCovariancesOnGPU: false,
-      maxScreenSpaceSplatSize: 128,
-      logLevel: 0,
-    });
-
-    setViewer(activeViewer);
+    let parsedGeometry: THREE.BufferGeometry | null = null;
+    let activeSplat: GaussianSplat | null = null;
+    setSplatMesh(null);
 
     const loadSplatScene = async () => {
       try {
         const blob = await fetchAuthenticatedBlob(url);
         if (disposed) return;
-        assetObjectUrl = URL.createObjectURL(blob);
 
-        await activeViewer.addSplatScene(assetObjectUrl, {
-          format: SceneFormat.KSplat,
-          showLoadingUI: false,
-          progressiveLoad: false,
-          splatAlphaRemovalThreshold: 1,
+        const buffer = await blob.arrayBuffer();
+        const isPly = url.toLowerCase().split(/[?#]/, 1)[0].endsWith(".ply");
+        parsedGeometry = isPly
+          ? new GaussianSplatPLYLoader().parse(buffer)
+          : new KSPLATLoader().parse(buffer);
+
+        if (disposed) {
+          parsedGeometry.dispose();
+          return;
+        }
+
+        const actualShDegree = parsedGeometry.getAttribute("sphericalHarmonics3")
+          ? 3
+          : parsedGeometry.getAttribute("sphericalHarmonics2")
+            ? 2
+            : parsedGeometry.getAttribute("sphericalHarmonics1")
+              ? 1
+              : 0;
+
+        const expectedShDegree = Math.min(3, Math.max(0, shDegree));
+        if (actualShDegree < expectedShDegree) {
+          throw new Error(
+            `The scene metadata expects SH degree ${expectedShDegree}, but the asset contains degree ${actualShDegree}.`,
+          );
+        }
+
+        activeSplat = new GaussianSplat(parsedGeometry, {
+          antialiased: false,
         });
+        activeSplat.scale.set(1, -1, -1);
+        activeSplat.updateMatrixWorld(true);
+        activeSplat.computeBoundingBox();
 
-        if (disposed || !activeViewer.splatMesh) return;
-
-        activeViewer.updateMatrixWorld(true);
-        const bounds = activeViewer.splatMesh.computeBoundingBox(true);
-        bounds.applyMatrix4(activeViewer.matrixWorld);
-
-        if (bounds.isEmpty()) {
+        const bounds = activeSplat.boundingBox?.clone();
+        if (!bounds || bounds.isEmpty()) {
           throw new Error("The Gaussian scene contains no valid splat bounds.");
         }
+        bounds.applyMatrix4(activeSplat.matrixWorld);
 
         const center = bounds.getCenter(new THREE.Vector3());
         const size = bounds.getSize(new THREE.Vector3());
@@ -166,7 +179,14 @@ const GaussianSplatLayer = ({
           orbitControls.target.copy(center);
           orbitControls.update();
         }
+
+        if (!disposed) {
+          setSplatMesh(activeSplat);
+        }
       } catch (error: unknown) {
+        if (parsedGeometry && !activeSplat) {
+          parsedGeometry.dispose();
+        }
         if (!disposed) {
           console.error("Failed to load Gaussian Splat scene:", error);
           onLoadError(error);
@@ -178,19 +198,17 @@ const GaussianSplatLayer = ({
 
     return () => {
       disposed = true;
-      void Promise.resolve(activeViewer.dispose())
-        .catch((error: unknown) => {
-          console.error("Failed to dispose Gaussian Splat viewer:", error);
-        })
-        .finally(() => {
-          if (assetObjectUrl) URL.revokeObjectURL(assetObjectUrl);
-        });
-      setViewer((current) => (current === activeViewer ? null : current));
+      if (activeSplat) {
+        activeSplat.dispose();
+        activeSplat.splatGeometry.dispose();
+      } else if (parsedGeometry) {
+        parsedGeometry.dispose();
+      }
     };
-  }, [camera, controls, onLoadError, url]);
+  }, [camera, controls, onLoadError, shDegree, url]);
 
-  return viewer ? (
-    <primitive object={viewer} scale={[1, -1, -1]} dispose={null} />
+  return splatMesh ? (
+    <primitive object={splatMesh} scale={[1, -1, -1]} dispose={null} />
   ) : null;
 };
 
@@ -280,7 +298,11 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
   currentFrame,
   onDepthClick,
 }) => {
-  const gaussianUrl = sceneData.assets?.gaussian_splats;
+  const gaussianUrl = sceneData.assets?.gaussian_splats_ply || sceneData.assets?.gaussian_splats;
+  const gaussianShDegree = Math.min(
+    3,
+    Math.max(0, sceneData.assets?.gaussian_splats_sh_degree ?? 2),
+  );
   const densePointCloudUrl = sceneData.assets?.dense_pointcloud;
   const [viewMode, setViewMode] = useState<SceneViewMode>(
     gaussianUrl ? "gaussian" : "colmap",
@@ -352,10 +374,15 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
 
       <Canvas
         dpr={1}
-        gl={{
-          antialias: false,
-          alpha: false,
-          powerPreference: "high-performance",
+        gl={async (defaults) => {
+          const renderer = new THREE_WEBGPU.WebGPURenderer({
+            ...defaults,
+            antialias: false,
+            alpha: false,
+            powerPreference: "high-performance",
+          });
+          await renderer.init();
+          return renderer;
         }}
         style={{ background: "#ffffff", width: "100%", height: "100%", display: "block" }}
         camera={{
@@ -381,6 +408,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
           <GaussianSplatLayer
             key={gaussianUrl}
             url={gaussianUrl}
+            shDegree={gaussianShDegree}
             onLoadError={handleGaussianLoadError}
           />
         ) : (

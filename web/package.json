@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "test:gaussian-sh3": "node scripts/test-gaussian-sh3.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -20,7 +21,7 @@
     "react-firebase-hooks": "^5.1.1",
     "react-router-dom": "^7.11.0",
     "react-textarea-autosize": "^8.5.9",
-    "three": "^0.182.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",

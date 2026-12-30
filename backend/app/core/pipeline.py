@@ -40,6 +40,7 @@ def _convert_gaussian_ply_to_ksplat(input_path: Path, output_path: Path):
             str(output_path),
             "0",
             "1",
+            "2",
         ],
         cwd=project_root,
         check=True,
@@ -162,8 +163,16 @@ def run_pipeline(job_id: str, uid: str):
 
             with open(scene_path, "r", encoding="utf-8") as file:
                 scene = json.load(file)
-            scene.setdefault("assets", {})["gaussian_splats"] = (
+            scene_assets = scene.setdefault("assets", {})
+            scene_assets["gaussian_splats"] = (
                 f"/jobs/{job_id}/results/gaussian/{gaussian_asset_path.name}"
+            )
+            scene_assets["gaussian_splats_ply"] = (
+                f"/jobs/{job_id}/results/gaussian/{gaussian_path.name}"
+            )
+            scene_assets["gaussian_splats_sh_degree"] = max(
+                0,
+                min(int(gaussian_result["max_sh_degree"]), 3),
             )
             with open(scene_path, "w", encoding="utf-8") as file:
                 json.dump(scene, file, indent=2)

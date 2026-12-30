@@ -6,6 +6,14 @@
     <meta name="theme-color" content="#0a0e1a" />
     <meta name="description" content="Forensiq is a video-based 3D reconstruction workspace for reviewing camera geometry, Gaussian Splatting scenes and depth-based point clouds." />
     <title>Forensiq — 3D Reconstruction Workspace</title>
+    <script>
+      if (
+        location.hostname === "localhost" ||
+        location.hostname === "127.0.0.1"
+      ) {
+        self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+      }
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
   </head>
   <body>
