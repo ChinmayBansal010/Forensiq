@@ -114,6 +114,40 @@ def _ssim_loss(prediction, target):
     return 1.0 - (numerator / denominator.clamp_min(1e-8)).mean()
 
 
+def _spatially_balanced_indices(points, scores, max_count):
+    points = np.asarray(points, dtype=np.float32)
+    scores = np.asarray(scores, dtype=np.float32).reshape(-1)
+    if points.ndim != 2 or points.shape[1] != 3 or len(points) != len(scores):
+        raise ValueError("Spatial sampling expects matching Nx3 points and N scores.")
+    if max_count < 1:
+        raise ValueError("max_count must be at least one.")
+    if len(points) <= max_count:
+        return np.arange(len(points), dtype=np.int64)
+
+    lower = np.nanmin(points, axis=0)
+    scene_extent = max(float(np.linalg.norm(np.nanmax(points, axis=0) - lower)), 1e-6)
+    voxel_size = scene_extent / max(float(np.sqrt(max_count)), 1.0)
+    selected = np.arange(len(points), dtype=np.int64)
+
+    for _ in range(32):
+        cells = np.floor((points - lower) / voxel_size).astype(np.int64)
+        order = np.lexsort((-scores, cells[:, 2], cells[:, 1], cells[:, 0]))
+        ordered_cells = cells[order]
+        first_in_cell = np.ones(len(order), dtype=bool)
+        first_in_cell[1:] = np.any(
+            ordered_cells[1:] != ordered_cells[:-1],
+            axis=1,
+        )
+        selected = order[first_in_cell]
+        if len(selected) <= max_count:
+            return selected
+        voxel_size *= max(1.05, float(np.sqrt(len(selected) / max_count)) * 1.05)
+
+    return selected[
+        np.argsort(scores[selected], kind="stable")[-max_count:]
+    ]
+
+
 def _initial_gaussians(points, max_points, device, dense_point_cloud_path=None):
     xyz = np.empty((0, 3), dtype=np.float32)
     rgb = np.empty((0, 3), dtype=np.float32)
@@ -134,8 +168,11 @@ def _initial_gaussians(points, max_points, device, dense_point_cloud_path=None):
             dense_rgb = np.clip(dense_rgb[valid], 0.01, 0.99)
             if len(dense_xyz) >= 32:
                 if len(dense_xyz) > max_points:
-                    rng = np.random.default_rng(42)
-                    selected = np.sort(rng.choice(len(dense_xyz), max_points, replace=False))
+                    selected = _spatially_balanced_indices(
+                        dense_xyz,
+                        dense_rgb.mean(axis=1),
+                        max_points,
+                    )
                     dense_xyz = dense_xyz[selected]
                     dense_rgb = dense_rgb[selected]
                 xyz, rgb = dense_xyz, dense_rgb
@@ -203,9 +240,9 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
     linear_scales = np.exp(np.clip(scales, -20.0, 20.0))
     opacity_values = 1.0 / (1.0 + np.exp(-np.clip(opacities, -30.0, 30.0)))
     scene_extent = max(float(np.linalg.norm(np.ptp(means, axis=0))), 1e-6)
-    max_scale = scene_extent * float(os.getenv("GSPLAT_EXPORT_MAX_SCALE_RATIO", "0.025"))
-    max_anisotropy = float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "20.0"))
-    min_opacity = float(os.getenv("GSPLAT_EXPORT_MIN_OPACITY", "0.005"))
+    max_scale = scene_extent * float(os.getenv("GSPLAT_EXPORT_MAX_SCALE_RATIO", "0.08"))
+    max_anisotropy = float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "100.0"))
+    min_opacity = float(os.getenv("GSPLAT_EXPORT_MIN_OPACITY", "0.002"))
 
     finite = (
         np.isfinite(means).all(axis=1)
@@ -248,7 +285,11 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
         )
 
     if len(means) > max_gaussians:
-        selected = np.argpartition(opacity_values, -max_gaussians)[-max_gaussians:]
+        selected = _spatially_balanced_indices(
+            means,
+            opacity_values,
+            max_gaussians,
+        )
         means = means[selected]
         scales = scales[selected]
         quats = quats[selected]
