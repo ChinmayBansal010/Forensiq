@@ -7,6 +7,7 @@ import torch
 
 from app.pipelines.sfm.train_gaussians import (
     _active_sh_degree,
+    _spatially_balanced_indices,
     _validate_gaussian_ply,
     _write_gaussian_ply,
 )
@@ -35,6 +36,40 @@ class GaussianSphericalHarmonicsTests(unittest.TestCase):
             _active_sh_degree(0, 3, 0)
         with self.assertRaises(ValueError):
             _active_sh_degree(-1, 3, 1000)
+
+
+    def test_spatial_sampler_preserves_multiple_regions(self):
+        points = np.asarray(
+            [[x, y, z] for z in (0.0, 1.0) for y in range(10) for x in range(10)],
+            dtype=np.float32,
+        )
+        scores = np.linspace(0.0, 1.0, len(points), dtype=np.float32)
+        selected = _spatially_balanced_indices(points, scores, 25)
+        self.assertLessEqual(len(selected), 25)
+        self.assertEqual(len(np.unique(points[selected], axis=0)), len(selected))
+        self.assertGreater(len(np.unique(points[selected, 2])), 1)
+
+    def test_export_keeps_anisotropic_surface_gaussians(self):
+        params = {
+            "means": torch.nn.Parameter(
+                torch.tensor([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
+            ),
+            "scales": torch.nn.Parameter(
+                torch.log(torch.tensor([[0.001, 0.001, 0.04], [0.01, 0.01, 0.01]]))
+            ),
+            "quats": torch.nn.Parameter(
+                torch.tensor([[1.0, 0.0, 0.0, 0.0]]).repeat(2, 1)
+            ),
+            "opacities": torch.nn.Parameter(
+                torch.full((2,), float(np.log(0.8 / 0.2)))
+            ),
+            "sh0": torch.nn.Parameter(torch.zeros((2, 1, 3))),
+            "shN": torch.nn.Parameter(torch.zeros((2, 15, 3))),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            output_path = Path(directory) / "surface.ply"
+            exported_count = _write_gaussian_ply(output_path, params, 10)
+            self.assertEqual(exported_count, 2)
 
     def test_export_preserves_all_degree_three_coefficients(self):
         gaussian_count = 2

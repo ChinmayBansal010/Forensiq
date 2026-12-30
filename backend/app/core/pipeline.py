@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -117,6 +118,25 @@ def run_pipeline(job_id: str, uid: str):
         if not best_model_dir.exists():
             raise RuntimeError("Selected sparse model does not exist")
 
+        dense_point_cloud_path = None
+        dense_enabled = os.getenv("COLMAP_DENSE_MVS_ENABLED", "1").strip().lower() not in {
+            "0", "false", "no", "off"
+        }
+        if dense_enabled:
+            try:
+                from app.pipelines.sfm.run_sfm import run_colmap_dense_mvs
+
+                dense_point_cloud_path = run_colmap_dense_mvs(
+                    model_dir=best_model_dir,
+                    image_dir=reconstruction_frames_dir,
+                    output_dir=job_dir / "recon",
+                )
+            except Exception:
+                logger.exception(
+                    "Dense MVS failed for job {}; continuing with sparse COLMAP initialization",
+                    job_id,
+                )
+
         scene_path = build_scene_json(
             model_dir=best_model_dir,
             output_path=job_dir / "results" / "scene.json",
@@ -137,6 +157,7 @@ def run_pipeline(job_id: str, uid: str):
                 model_dir=best_model_dir,
                 image_dir=reconstruction_frames_dir,
                 output_path=gaussian_path,
+                dense_point_cloud_path=dense_point_cloud_path,
             )
             if not gaussian_path.is_file() or gaussian_path.stat().st_size == 0:
                 raise RuntimeError(

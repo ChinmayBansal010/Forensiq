@@ -1,9 +1,12 @@
 import os
 import shutil
 import subprocess
+
+import numpy as np
 from pathlib import Path
 
 from app.core.logger import get_logger
+from app.pipelines.sfm.colmap_io import read_model, write_model
 from app.utils.best_model_selector import select_best_model
 
 logger = get_logger()
@@ -119,7 +122,7 @@ def run_colmap_sfm(
     gpu_index = os.getenv("COLMAP_GPU_INDEX", "0")
     max_image_size = os.getenv("COLMAP_MAX_IMAGE_SIZE", "2400")
     max_features = os.getenv("COLMAP_MAX_FEATURES", "8192")
-    sequential_overlap = os.getenv("COLMAP_SEQUENTIAL_OVERLAP", "10")
+    sequential_overlap = os.getenv("COLMAP_SEQUENTIAL_OVERLAP", "20")
     num_threads = os.getenv("COLMAP_NUM_THREADS", "-1")
 
     extraction_help = _get_command_help(colmap, "feature_extractor")
@@ -179,6 +182,22 @@ def run_colmap_sfm(
         required=False,
     )
 
+    mapper_refine_focal_option = _find_option(
+        mapper_help, ["Mapper.ba_refine_focal_length"], required=False
+    )
+    mapper_refine_principal_option = _find_option(
+        mapper_help, ["Mapper.ba_refine_principal_point"], required=False
+    )
+    mapper_refine_extra_option = _find_option(
+        mapper_help, ["Mapper.ba_refine_extra_params"], required=False
+    )
+    mapper_global_iterations_option = _find_option(
+        mapper_help, ["Mapper.ba_global_max_num_iterations"], required=False
+    )
+    mapper_local_iterations_option = _find_option(
+        mapper_help, ["Mapper.ba_local_max_num_iterations"], required=False
+    )
+
     feature_command = [
         colmap,
         "feature_extractor",
@@ -218,6 +237,12 @@ def run_colmap_sfm(
     ]
     _append_option(mapper_command, mapper_threads_option, num_threads)
 
+    _append_option(mapper_command, mapper_refine_focal_option, "1")
+    _append_option(mapper_command, mapper_refine_principal_option, "0")
+    _append_option(mapper_command, mapper_refine_extra_option, "1")
+    _append_option(mapper_command, mapper_global_iterations_option, "100")
+    _append_option(mapper_command, mapper_local_iterations_option, "50")
+
     _run_colmap(mapper_command, "mapper")
 
     logger.info("COLMAP SfM completed successfully")
@@ -226,3 +251,199 @@ def run_colmap_sfm(
     logger.info(f"Selected sparse model: {best_model.name}")
 
     return best_model
+
+
+def _select_dense_images(images, max_images: int):
+    ordered = sorted(images.values(), key=lambda image: image.name)
+    if max_images < 20:
+        raise ValueError("COLMAP_DENSE_MAX_IMAGES must be at least 20")
+    if len(ordered) <= max_images:
+        return ordered
+
+    indices = [
+        round(index * (len(ordered) - 1) / (max_images - 1))
+        for index in range(max_images)
+    ]
+    return [ordered[index] for index in indices]
+
+
+def _write_dense_submodel(model_dir: Path, selected_images, output_dir: Path) -> Path:
+    cameras, images, points3d = read_model(str(model_dir), ext=".bin")
+    selected_ids = {image.id for image in selected_images}
+    selected_points = {}
+
+    for point_id, point in points3d.items():
+        tracks = [
+            (int(image_id), int(point2d_index))
+            for image_id, point2d_index in zip(point.image_ids, point.point2D_idxs)
+            if int(image_id) in selected_ids
+        ]
+        if len(tracks) >= 2:
+            selected_points[point_id] = point._replace(
+                image_ids=np.asarray([item[0] for item in tracks], dtype=np.int32),
+                point2D_idxs=np.asarray([item[1] for item in tracks], dtype=np.int32),
+            )
+
+    if len(selected_points) < 32:
+        raise RuntimeError(
+            "Dense MVS subset has fewer than 32 shared sparse points; "
+            "the selected views do not provide sufficient overlap."
+        )
+
+    selected_image_records = {}
+    valid_point_ids = set(selected_points)
+    valid_point_ids_array = np.fromiter(valid_point_ids, dtype=np.int64)
+    for selected in selected_images:
+        image = images[selected.id]
+        point_ids = image.point3D_ids.copy()
+        point_ids[~np.isin(point_ids, valid_point_ids_array)] = -1
+        selected_image_records[image.id] = image._replace(point3D_ids=point_ids)
+
+    camera_ids = {image.camera_id for image in selected_image_records.values()}
+    selected_cameras = {
+        camera_id: cameras[camera_id]
+        for camera_id in camera_ids
+    }
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    write_model(
+        selected_cameras,
+        selected_image_records,
+        selected_points,
+        str(output_dir),
+        ext=".bin",
+    )
+    logger.info(
+        "Prepared COLMAP dense subset: {} registered images, {} shared sparse points",
+        len(selected_image_records),
+        len(selected_points),
+    )
+    return output_dir
+
+
+def run_colmap_dense_mvs(
+    model_dir: Path,
+    image_dir: Path,
+    output_dir: Path,
+) -> Path:
+    _, registered_images, _ = read_model(str(model_dir), ext=".bin")
+    available_images = {
+        image_id: image
+        for image_id, image in registered_images.items()
+        if (image_dir / image.name).is_file()
+    }
+    max_images = int(os.getenv("COLMAP_DENSE_MAX_IMAGES", "240"))
+    selected_images = _select_dense_images(available_images, max_images)
+    if len(selected_images) < 20:
+        raise RuntimeError(
+            f"Too few registered images for dense MVS: {len(selected_images)}"
+        )
+
+    use_gpu = os.getenv(
+        "COLMAP_DENSE_USE_GPU",
+        os.getenv("COLMAP_USE_GPU", "1"),
+    ).strip().lower() not in {"0", "false", "no", "off"}
+    if not use_gpu:
+        raise RuntimeError(
+            "COLMAP PatchMatch Stereo requires CUDA; skipping dense MVS because "
+            "COLMAP_DENSE_USE_GPU is disabled."
+        )
+
+    colmap = _resolve_colmap_executable()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    dense_dir = output_dir / "dense"
+    sparse_subset_dir = output_dir / "dense_sparse"
+    if dense_dir.exists():
+        shutil.rmtree(dense_dir)
+    if sparse_subset_dir.exists():
+        shutil.rmtree(sparse_subset_dir)
+    dense_dir.mkdir(parents=True, exist_ok=True)
+    _write_dense_submodel(model_dir, selected_images, sparse_subset_dir)
+
+    max_image_size = os.getenv("COLMAP_DENSE_MAX_IMAGE_SIZE", "1280")
+    gpu_index = os.getenv("COLMAP_GPU_INDEX", "0")
+    image_undistorter_help = _get_command_help(colmap, "image_undistorter")
+    undistorter_size_option = _find_option(
+        image_undistorter_help, ["max_image_size"], required=False
+    )
+    undistorter_command = [
+        colmap,
+        "image_undistorter",
+        "--image_path", str(image_dir.resolve()),
+        "--input_path", str(sparse_subset_dir.resolve()),
+        "--output_path", str(dense_dir.resolve()),
+        "--output_type", "COLMAP",
+    ]
+    _append_option(undistorter_command, undistorter_size_option, max_image_size)
+    _run_colmap(undistorter_command, "dense image undistortion")
+
+    patch_help = _get_command_help(colmap, "patch_match_stereo")
+    patch_options = {
+        "gpu": _find_option(patch_help, ["PatchMatchStereo.gpu_index"], required=False),
+        "size": _find_option(patch_help, ["PatchMatchStereo.max_image_size"], required=False),
+        "geometry": _find_option(patch_help, ["PatchMatchStereo.geom_consistency"], required=False),
+        "iterations": _find_option(patch_help, ["PatchMatchStereo.num_iterations"], required=False),
+        "window_step": _find_option(patch_help, ["PatchMatchStereo.window_step"], required=False),
+        "window_radius": _find_option(patch_help, ["PatchMatchStereo.window_radius"], required=False),
+        "samples": _find_option(patch_help, ["PatchMatchStereo.num_samples"], required=False),
+    }
+    patch_command = [
+        colmap,
+        "patch_match_stereo",
+        "--workspace_path", str(dense_dir.resolve()),
+        "--workspace_format", "COLMAP",
+    ]
+    _append_option(patch_command, patch_options["gpu"], gpu_index)
+    _append_option(patch_command, patch_options["size"], max_image_size)
+    _append_option(patch_command, patch_options["geometry"], "true")
+    _append_option(
+        patch_command,
+        patch_options["iterations"],
+        os.getenv("COLMAP_DENSE_ITERATIONS", "3"),
+    )
+    _append_option(patch_command, patch_options["window_step"], "2")
+    _append_option(patch_command, patch_options["window_radius"], "5")
+    _append_option(patch_command, patch_options["samples"], "15")
+    _run_colmap(patch_command, "PatchMatch stereo")
+
+    fusion_help = _get_command_help(colmap, "stereo_fusion")
+    fusion_options = {
+        "input_type": _find_option(
+            fusion_help, ["input_type", "StereoFusion.input_type"], required=False
+        ),
+        "max_image_size": _find_option(
+            fusion_help, ["StereoFusion.max_image_size"], required=False
+        ),
+        "min_pixels": _find_option(
+            fusion_help, ["StereoFusion.min_num_pixels"], required=False
+        ),
+    }
+    fused_path = dense_dir / "fused.ply"
+    fusion_command = [
+        colmap,
+        "stereo_fusion",
+        "--workspace_path", str(dense_dir.resolve()),
+        "--workspace_format", "COLMAP",
+        "--output_path", str(fused_path.resolve()),
+    ]
+    _append_option(fusion_command, fusion_options["input_type"], "geometric")
+    _append_option(fusion_command, fusion_options["max_image_size"], max_image_size)
+    _append_option(
+        fusion_command,
+        fusion_options["min_pixels"],
+        os.getenv("COLMAP_DENSE_MIN_NUM_PIXELS", "2"),
+    )
+    _run_colmap(fusion_command, "stereo fusion")
+
+    if not fused_path.is_file() or fused_path.stat().st_size == 0:
+        raise RuntimeError(
+            "COLMAP dense stereo fusion did not produce a valid point cloud."
+        )
+
+    logger.info(
+        "COLMAP dense MVS completed using {} of {} registered images: {}",
+        len(selected_images),
+        len(registered_images),
+        fused_path,
+    )
+    return fused_path

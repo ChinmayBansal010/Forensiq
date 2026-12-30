@@ -114,29 +114,102 @@ def _ssim_loss(prediction, target):
     return 1.0 - (numerator / denominator.clamp_min(1e-8)).mean()
 
 
-def _initial_gaussians(points, max_points, device):
-    valid_points = [
-        point
-        for point in points.values()
-        if len(point.image_ids) >= 2
-        and np.isfinite(point.xyz).all()
-        and np.isfinite(point.error)
-    ]
-    valid_points.sort(
-        key=lambda point: (-len(point.image_ids), float(point.error))
+def _spatially_balanced_indices(points, scores, max_count):
+    points = np.asarray(points, dtype=np.float32)
+    scores = np.asarray(scores, dtype=np.float32).reshape(-1)
+    if points.ndim != 2 or points.shape[1] != 3 or len(points) != len(scores):
+        raise ValueError("Spatial sampling expects matching Nx3 points and N scores.")
+    if max_count < 1:
+        raise ValueError("max_count must be at least one.")
+    if len(points) <= max_count:
+        return np.arange(len(points), dtype=np.int64)
+
+    lower = np.nanmin(points, axis=0)
+    axis_extent = np.ptp(points, axis=0).astype(np.float64)
+    scene_extent = max(float(np.linalg.norm(axis_extent)), 1e-6)
+    active_dimensions = max(
+        1,
+        int(np.count_nonzero(axis_extent > scene_extent * 1e-5)),
     )
+    axis_extent = np.maximum(axis_extent, scene_extent * 1e-5)
+    voxel_sizes = axis_extent / max(float(np.sqrt(max_count)), 1.0)
+    selected = np.arange(len(points), dtype=np.int64)
 
-    if len(valid_points) > max_points:
-        valid_points = valid_points[:max_points]
-
-    if len(valid_points) < 32:
-        raise RuntimeError(
-            f"COLMAP produced only {len(valid_points)} usable 3D points; "
-            "at least 32 are required for Gaussian initialization."
+    for _ in range(32):
+        cells = np.floor((points - lower) / voxel_sizes).astype(np.int64)
+        order = np.lexsort((-scores, cells[:, 2], cells[:, 1], cells[:, 0]))
+        ordered_cells = cells[order]
+        first_in_cell = np.ones(len(order), dtype=bool)
+        first_in_cell[1:] = np.any(
+            ordered_cells[1:] != ordered_cells[:-1],
+            axis=1,
         )
+        selected = order[first_in_cell]
+        if len(selected) <= max_count:
+            return selected
+        adjustment = max(
+            1.05,
+            float((len(selected) / max_count) ** (1.0 / active_dimensions)) * 1.02,
+        )
+        voxel_sizes *= adjustment
 
-    xyz = np.asarray([point.xyz for point in valid_points], dtype=np.float32)
-    rgb = np.asarray([point.rgb for point in valid_points], dtype=np.float32) / 255.0
+    return selected[
+        np.argsort(scores[selected], kind="stable")[-max_count:]
+    ]
+
+
+def _initial_gaussians(points, max_points, device, dense_point_cloud_path=None):
+    xyz = np.empty((0, 3), dtype=np.float32)
+    rgb = np.empty((0, 3), dtype=np.float32)
+
+    if dense_point_cloud_path is not None and Path(dense_point_cloud_path).is_file():
+        try:
+            import open3d as o3d
+
+            dense_cloud = o3d.io.read_point_cloud(str(dense_point_cloud_path))
+            dense_xyz = np.asarray(dense_cloud.points, dtype=np.float32)
+            dense_rgb = np.asarray(dense_cloud.colors, dtype=np.float32)
+            valid = np.isfinite(dense_xyz).all(axis=1)
+            if dense_rgb.shape == dense_xyz.shape:
+                valid &= np.isfinite(dense_rgb).all(axis=1)
+            else:
+                dense_rgb = np.full_like(dense_xyz, 0.5)
+            dense_xyz = dense_xyz[valid]
+            dense_rgb = np.clip(dense_rgb[valid], 0.01, 0.99)
+            if len(dense_xyz) >= 32:
+                if len(dense_xyz) > max_points:
+                    selected = _spatially_balanced_indices(
+                        dense_xyz,
+                        np.zeros(len(dense_rgb), dtype=np.float32),
+                        max_points,
+                    )
+                    dense_xyz = dense_xyz[selected]
+                    dense_rgb = dense_rgb[selected]
+                xyz, rgb = dense_xyz, dense_rgb
+                logger.info("Using {} dense COLMAP points for Gaussian initialization", len(xyz))
+        except Exception:
+            logger.exception("Dense point-cloud initialization failed; falling back to sparse COLMAP points")
+
+    if len(xyz) < 32:
+        valid_points = [
+            point
+            for point in points.values()
+            if len(point.image_ids) >= 2
+            and np.isfinite(point.xyz).all()
+            and np.isfinite(point.error)
+        ]
+        valid_points.sort(
+            key=lambda point: (-len(point.image_ids), float(point.error))
+        )
+        if len(valid_points) > max_points:
+            valid_points = valid_points[:max_points]
+        if len(valid_points) < 32:
+            raise RuntimeError(
+                f"COLMAP produced only {len(valid_points)} usable 3D points; "
+                "at least 32 are required for Gaussian initialization."
+            )
+        xyz = np.asarray([point.xyz for point in valid_points], dtype=np.float32)
+        rgb = np.asarray([point.rgb for point in valid_points], dtype=np.float32) / 255.0
 
     distances, _ = cKDTree(xyz).query(xyz, k=min(4, len(xyz)))
     if distances.ndim == 1:
@@ -177,9 +250,9 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
     linear_scales = np.exp(np.clip(scales, -20.0, 20.0))
     opacity_values = 1.0 / (1.0 + np.exp(-np.clip(opacities, -30.0, 30.0)))
     scene_extent = max(float(np.linalg.norm(np.ptp(means, axis=0))), 1e-6)
-    max_scale = scene_extent * float(os.getenv("GSPLAT_EXPORT_MAX_SCALE_RATIO", "0.025"))
-    max_anisotropy = float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "20.0"))
-    min_opacity = float(os.getenv("GSPLAT_EXPORT_MIN_OPACITY", "0.005"))
+    max_scale = scene_extent * float(os.getenv("GSPLAT_EXPORT_MAX_SCALE_RATIO", "0.08"))
+    max_anisotropy = float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "1000.0"))
+    min_opacity = float(os.getenv("GSPLAT_EXPORT_MIN_OPACITY", "0.002"))
 
     finite = (
         np.isfinite(means).all(axis=1)
@@ -192,14 +265,20 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
     smallest_scale = linear_scales.min(axis=1).clip(min=1e-8)
     anisotropy = largest_scale / smallest_scale
 
-    keep = (
-        finite
-        & (opacity_values >= min_opacity)
-        & (largest_scale <= max_scale)
-        & (anisotropy <= max_anisotropy)
-    )
+    keep_finite = finite
+    keep_opacity = opacity_values >= min_opacity
+    keep_scale = largest_scale <= max_scale
+    keep_anisotropy = anisotropy <= max_anisotropy
+    keep = keep_finite & keep_opacity & keep_scale & keep_anisotropy
 
     original_count = len(means)
+    logger.info(
+        "Gaussian export filter removals: non-finite={}, low-opacity={}, oversized={}, excessive-anisotropy={}",
+        int((~keep_finite).sum()),
+        int((keep_finite & ~keep_opacity).sum()),
+        int((keep_finite & keep_opacity & ~keep_scale).sum()),
+        int((keep_finite & keep_opacity & keep_scale & ~keep_anisotropy).sum()),
+    )
     means = means[keep]
     scales = scales[keep]
     quats = quats[keep]
@@ -222,7 +301,11 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
         )
 
     if len(means) > max_gaussians:
-        selected = np.argpartition(opacity_values, -max_gaussians)[-max_gaussians:]
+        selected = _spatially_balanced_indices(
+            means,
+            opacity_values,
+            max_gaussians,
+        )
         means = means[selected]
         scales = scales[selected]
         quats = quats[selected]
@@ -335,6 +418,45 @@ def _validate_gaussian_ply(
     return vertex_count
 
 
+def _evaluate_views(params, views, sh_degree: int, device) -> dict | None:
+    if not views:
+        return None
+
+    psnr_values = []
+    ssim_values = []
+    with torch.no_grad():
+        for view in views:
+            target = view["target"]
+            intrinsics = view["intrinsics"]
+            if target.device != device:
+                target = target.to(device, non_blocking=True)
+                intrinsics = intrinsics.to(device, non_blocking=True)
+
+            rendered, _, _ = rasterization(
+                means=params["means"],
+                quats=F.normalize(params["quats"], dim=-1),
+                scales=torch.exp(params["scales"]),
+                opacities=torch.sigmoid(params["opacities"]),
+                colors=torch.cat([params["sh0"], params["shN"]], dim=1),
+                viewmats=view["viewmat"],
+                Ks=intrinsics,
+                width=target.shape[2],
+                height=target.shape[1],
+                packed=True,
+                sh_degree=sh_degree,
+                rasterize_mode="antialiased",
+            )
+            mse = float(F.mse_loss(rendered.clamp(0.0, 1.0), target).item())
+            psnr_values.append(-10.0 * float(np.log10(max(mse, 1e-10))))
+            ssim_values.append(1.0 - float(_ssim_loss(rendered, target).item()))
+
+    return {
+        "psnr": float(np.mean(psnr_values)),
+        "ssim": float(np.mean(ssim_values)),
+        "views": len(views),
+    }
+
+
 def _active_sh_degree(step: int, max_degree: int, degree_interval: int) -> int:
     if step < 0:
         raise ValueError("Training step cannot be negative.")
@@ -349,6 +471,7 @@ def train_gaussian_splats(
     model_dir: Path,
     image_dir: Path,
     output_path: Path,
+    dense_point_cloud_path: Path | None = None,
 ) -> dict:
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is required for Gaussian Splatting training.")
@@ -361,13 +484,19 @@ def train_gaussian_splats(
         raise RuntimeError("COLMAP sparse model contains no registered images.")
 
     max_points = int(os.getenv("GSPLAT_MAX_INITIAL_GAUSSIANS", "50000"))
-    max_gaussians = int(os.getenv("GSPLAT_MAX_GAUSSIANS", "120000"))
-    max_steps = int(os.getenv("GSPLAT_MAX_STEPS", "7000"))
-    max_image_size = int(os.getenv("GSPLAT_MAX_IMAGE_SIZE", "896"))
+    max_gaussians = int(os.getenv("GSPLAT_MAX_GAUSSIANS", "200000"))
+    growth_stop_ratio = float(os.getenv("GSPLAT_GROWTH_STOP_RATIO", "0.98"))
+    max_steps = int(os.getenv("GSPLAT_MAX_STEPS", "12000"))
+    max_image_size = int(os.getenv("GSPLAT_MAX_IMAGE_SIZE", "1280"))
     max_sh_degree = int(os.getenv("GSPLAT_MAX_SH_DEGREE", "3"))
     sh_degree_interval = int(os.getenv("GSPLAT_SH_DEGREE_INTERVAL", "1000"))
+    validation_interval = max(100, int(os.getenv("GSPLAT_VALIDATION_INTERVAL", "1000")))
     if max_steps < 1:
         raise ValueError("GSPLAT_MAX_STEPS must be greater than zero.")
+    if max_gaussians < 1:
+        raise ValueError("GSPLAT_MAX_GAUSSIANS must be greater than zero.")
+    if not 0.0 < growth_stop_ratio <= 1.0:
+        raise ValueError("GSPLAT_GROWTH_STOP_RATIO must be in the range (0, 1].")
     if max_image_size < 64:
         raise ValueError("GSPLAT_MAX_IMAGE_SIZE must be at least 64.")
     if not 0 <= max_sh_degree <= 3:
@@ -379,6 +508,7 @@ def train_gaussian_splats(
         points,
         max_points=max_points,
         device=device,
+        dense_point_cloud_path=dense_point_cloud_path,
     )
 
     training_views = []
@@ -416,28 +546,49 @@ def train_gaussian_splats(
             "At least two registered COLMAP images must be available for training."
         )
 
+    validation_views = []
+    if len(training_views) >= 12:
+        validation_count = min(8, max(2, len(training_views) // 12))
+        validation_indices = set(
+            np.linspace(
+                1,
+                len(training_views) - 2,
+                num=validation_count,
+                dtype=np.int64,
+            ).tolist()
+        )
+        validation_views = [
+            view for index, view in enumerate(training_views)
+            if index in validation_indices
+        ]
+        training_views = [
+            view for index, view in enumerate(training_views)
+            if index not in validation_indices
+        ]
+
+    all_views = training_views + validation_views
     image_cache_bytes = sum(
         view["target"].numel() * view["target"].element_size()
         + view["intrinsics"].numel() * view["intrinsics"].element_size()
-        for view in training_views
+        for view in all_views
     )
     free_memory, _ = torch.cuda.mem_get_info(device)
     cache_images_on_gpu = image_cache_bytes <= free_memory * 0.5
 
     if cache_images_on_gpu:
-        for view in training_views:
+        for view in all_views:
             view["target"] = view["target"].to(device)
             view["intrinsics"] = view["intrinsics"].to(device)
         logger.info(
             "Cached {} preprocessed training images on GPU ({:.2f} GB)",
-            len(training_views),
+            len(all_views),
             image_cache_bytes / (1024 ** 3),
         )
     else:
         logger.info(
             "Cached {} preprocessed training images in CPU memory ({:.2f} GB); "
             "transferring selected images per iteration",
-            len(training_views),
+            len(all_views),
             image_cache_bytes / (1024 ** 3),
         )
 
@@ -503,7 +654,7 @@ def train_gaussian_splats(
         refine_stop_iter=max(1, int(max_steps * 0.85)),
         refine_every=100,
         reset_every=max(100, min(3000, max_steps // 2)),
-        pause_refine_after_reset=100,
+        pause_refine_after_reset=min(max(100, len(training_views)), 1000),
     )
     strategy.check_sanity(params, optimizers)
     strategy_state = strategy.initialize_state(scene_scale=scene_extent)
@@ -518,8 +669,16 @@ def train_gaussian_splats(
         sh_degree_interval,
     )
 
+    resolution_stages = sorted({min(max_image_size, size) for size in (512, 896, 1280)})
+    last_resolution = None
     last_loss = None
     last_active_sh_degree = -1
+    best_validation_psnr = float("-inf")
+    best_validation_metrics = None
+    best_checkpoint_path = output_path.with_suffix(".best.pt")
+    best_checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+    growth_stopped = False
+    growth_stop_count = max(1, int(max_gaussians * growth_stop_ratio))
     for step in range(max_steps):
         active_sh_degree = _active_sh_degree(
             step,
@@ -540,6 +699,28 @@ def train_gaussian_splats(
         if target.device != device:
             target = target.to(device, non_blocking=True)
             intrinsics = intrinsics.to(device, non_blocking=True)
+
+        stage_index = min(
+            len(resolution_stages) - 1,
+            step * len(resolution_stages) // max_steps,
+        )
+        stage_resolution = resolution_stages[stage_index]
+        if stage_resolution != last_resolution:
+            logger.info("Gaussian training resolution stage: {}px", stage_resolution)
+            last_resolution = stage_resolution
+        source_height, source_width = target.shape[1:3]
+        scale = min(1.0, stage_resolution / max(source_width, source_height))
+        stage_width = max(1, int(round(source_width * scale)))
+        stage_height = max(1, int(round(source_height * scale)))
+        if stage_width != source_width or stage_height != source_height:
+            target = F.interpolate(
+                target.permute(0, 3, 1, 2),
+                size=(stage_height, stage_width),
+                mode="area",
+            ).permute(0, 2, 3, 1).contiguous()
+            intrinsics = intrinsics.clone()
+            intrinsics[:, 0, :] *= stage_width / source_width
+            intrinsics[:, 1, :] *= stage_height / source_height
 
         rendered, _, info = rasterization(
             means=params["means"],
@@ -567,23 +748,67 @@ def train_gaussian_splats(
         loss = F.l1_loss(rendered, target) + 0.2 * _ssim_loss(rendered, target)
         loss.backward()
 
-        if len(params["means"]) < max_gaussians:
-            strategy.step_post_backward(
-                params,
-                optimizers,
-                strategy_state,
-                step,
-                info,
-                packed=True,
+        if (
+            not growth_stopped
+            and len(params["means"]) >= growth_stop_count
+        ):
+            strategy.grow_grad2d = float("inf")
+            growth_stopped = True
+            logger.warning(
+                "Gaussian count reached the configured growth budget ({} of {}); "
+                "continuing opacity pruning without further densification",
+                len(params["means"]),
+                max_gaussians,
             )
-        elif strategy.refine_stop_iter > step:
-            strategy.refine_stop_iter = step
+
+        strategy.step_post_backward(
+            params,
+            optimizers,
+            strategy_state,
+            step,
+            info,
+            packed=True,
+        )
+
+        means_lr = learning_rates["means"] * (0.1 ** (step / max_steps))
+        optimizers["means"].param_groups[0]["lr"] = means_lr
 
         for optimizer in optimizers.values():
             optimizer.step()
             optimizer.zero_grad(set_to_none=True)
 
         last_loss = float(loss.detach().item())
+        should_validate = (
+            validation_views
+            and ((step + 1) % validation_interval == 0 or step + 1 == max_steps)
+        )
+        if should_validate:
+            metrics = _evaluate_views(
+                params,
+                validation_views,
+                sh_degree=active_sh_degree,
+                device=device,
+            )
+            if metrics is not None:
+                logger.info(
+                    "Gaussian validation at step {}: PSNR {:.3f} dB | SSIM {:.5f}",
+                    step + 1,
+                    metrics["psnr"],
+                    metrics["ssim"],
+                )
+                if metrics["psnr"] > best_validation_psnr:
+                    best_validation_psnr = metrics["psnr"]
+                    best_validation_metrics = {
+                        **metrics,
+                        "sh_degree": active_sh_degree,
+                    }
+                    torch.save(
+                        {
+                            name: parameter.detach().cpu()
+                            for name, parameter in params.items()
+                        },
+                        best_checkpoint_path,
+                    )
         if (step + 1) % 100 == 0 or step == 0:
             logger.info(
                 "gsplat step {}/{} | loss {:.6f} | Gaussians {}",
@@ -592,6 +817,23 @@ def train_gaussian_splats(
                 last_loss,
                 len(params["means"]),
             )
+
+    if best_validation_metrics is not None and best_checkpoint_path.is_file():
+        best_parameters = torch.load(
+            best_checkpoint_path,
+            map_location=device,
+            weights_only=True,
+        )
+        for name in list(params.keys()):
+            params[name] = torch.nn.Parameter(
+                best_parameters[name].to(device=device).contiguous()
+            )
+        best_checkpoint_path.unlink()
+        logger.info(
+            "Restored best held-out checkpoint: PSNR {:.3f} dB | SSIM {:.5f}",
+            best_validation_metrics["psnr"],
+            best_validation_metrics["ssim"],
+        )
 
     logger.info("Gaussian optimization finished; synchronizing CUDA before export")
     torch.cuda.synchronize()
@@ -612,8 +854,23 @@ def train_gaussian_splats(
         "validated_gaussian_count": validated_count,
         "output_size_mb": round(output_size_mb, 2),
         "final_loss": last_loss,
+        "validation_psnr": (
+            round(best_validation_metrics["psnr"], 4)
+            if best_validation_metrics is not None else None
+        ),
+        "validation_ssim": (
+            round(best_validation_metrics["ssim"], 6)
+            if best_validation_metrics is not None else None
+        ),
+        "validation_views": (
+            best_validation_metrics["views"]
+            if best_validation_metrics is not None else 0
+        ),
         "max_sh_degree": max_sh_degree,
-        "final_sh_degree": last_active_sh_degree,
+        "final_sh_degree": (
+            int(best_validation_metrics["sh_degree"])
+            if best_validation_metrics is not None else last_active_sh_degree
+        ),
         "sh_degree_interval": sh_degree_interval,
         "model": str(output_path),
     }
