@@ -122,7 +122,7 @@ def run_colmap_sfm(
     gpu_index = os.getenv("COLMAP_GPU_INDEX", "0")
     max_image_size = os.getenv("COLMAP_MAX_IMAGE_SIZE", "2400")
     max_features = os.getenv("COLMAP_MAX_FEATURES", "8192")
-    sequential_overlap = os.getenv("COLMAP_SEQUENTIAL_OVERLAP", "10")
+    sequential_overlap = os.getenv("COLMAP_SEQUENTIAL_OVERLAP", "20")
     num_threads = os.getenv("COLMAP_NUM_THREADS", "-1")
 
     extraction_help = _get_command_help(colmap, "feature_extractor")
