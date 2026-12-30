@@ -107,8 +107,16 @@ def select_reconstruction_frames(
             "using the 20 sharpest readable frames with temporal ordering",
             len(selected_paths),
         )
-        ranked = sorted(records, key=lambda item: item[2], reverse=True)
-        chosen = ranked[:min(20, len(ranked))]
+        fallback_count = min(
+            max(20, int(len(records) * 0.5)),
+            len(records),
+        )
+        chosen = []
+        for bin_index in range(fallback_count):
+            start = bin_index * len(records) // fallback_count
+            end = max(start + 1, (bin_index + 1) * len(records) // fallback_count)
+            best = max(records[start:end], key=lambda item: item[2])
+            chosen.append(best)
         selected_paths = [
             item[1] for item in sorted(chosen, key=lambda item: item[0])
         ]

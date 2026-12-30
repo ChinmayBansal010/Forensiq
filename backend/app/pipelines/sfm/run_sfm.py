@@ -291,11 +291,12 @@ def _write_dense_submodel(model_dir: Path, selected_images, output_dir: Path) ->
         )
 
     selected_image_records = {}
+    valid_point_ids = set(selected_points)
+    valid_point_ids_array = np.fromiter(valid_point_ids, dtype=np.int64)
     for selected in selected_images:
         image = images[selected.id]
         point_ids = image.point3D_ids.copy()
-        valid_point_ids = set(selected_points)
-        point_ids[~np.isin(point_ids, list(valid_point_ids))] = -1
+        point_ids[~np.isin(point_ids, valid_point_ids_array)] = -1
         selected_image_records[image.id] = image._replace(point3D_ids=point_ids)
 
     camera_ids = {image.camera_id for image in selected_image_records.values()}

@@ -655,6 +655,7 @@ def train_gaussian_splats(
     best_validation_psnr = float("-inf")
     best_validation_metrics = None
     best_checkpoint_path = output_path.with_suffix(".best.pt")
+    best_checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
     for step in range(max_steps):
         active_sh_degree = _active_sh_degree(
             step,
