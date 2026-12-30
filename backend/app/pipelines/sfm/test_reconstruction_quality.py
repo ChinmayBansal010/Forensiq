@@ -12,6 +12,7 @@ from app.pipelines.frame_extract.reconstruction_selector import (
     select_reconstruction_frames,
 )
 from app.pipelines.sfm.colmap_io import Camera, Image, Point3D
+from app.utils.best_model_selector import select_best_model
 from app.pipelines.sfm.run_sfm import (
     _select_dense_images,
     _write_dense_submodel,
@@ -105,6 +106,115 @@ class ReconstructionQualityTests(unittest.TestCase):
                 set(written_points[1].image_ids.tolist()),
                 {1, 3},
             )
+
+    def test_frame_selection_fills_long_blurry_prefix(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source_dir = Path(directory) / "source"
+            output_dir = Path(directory) / "selected"
+            source_dir.mkdir()
+
+            sharp_frame = np.zeros((96, 96), dtype=np.uint8)
+            for y in range(0, 96, 8):
+                for x in range(0, 96, 8):
+                    cv2.rectangle(
+                        sharp_frame,
+                        (x, y),
+                        (x + 3, y + 3),
+                        220,
+                        -1,
+                    )
+            blurry_frame = cv2.GaussianBlur(
+                sharp_frame,
+                (0, 0),
+                5.0,
+            )
+
+            for index in range(100):
+                frame = blurry_frame if index < 30 else sharp_frame
+                image_path = source_dir / f"frame_{index:05d}.jpg"
+                self.assertTrue(cv2.imwrite(str(image_path), frame))
+
+            with patch.dict(
+                os.environ,
+                {
+                    "RECON_FRAME_DIVERSITY_THRESHOLD": "4.0",
+                    "RECON_FRAME_MAX_SKIP": "2",
+                },
+            ):
+                select_reconstruction_frames(
+                    image_dir=source_dir,
+                    output_dir=output_dir,
+                    source_fps=5.0,
+                    target_fps=5.0,
+                    max_frames=1200,
+                    blur_threshold=60.0,
+                )
+
+            selected = sorted(output_dir.glob("*.jpg"))
+            selected_indices = [
+                int(path.stem.split("_")[1])
+                for path in selected
+            ]
+            self.assertEqual(selected_indices[0], 0)
+            self.assertEqual(selected_indices[-1], 99)
+            self.assertTrue(any(index < 30 for index in selected_indices))
+            self.assertTrue(
+                all(
+                    following - previous <= 2
+                    for previous, following in zip(
+                        selected_indices,
+                        selected_indices[1:],
+                    )
+                )
+            )
+
+    def test_best_model_uses_registered_image_count_not_file_size(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sparse_dir = Path(directory) / "sparse"
+            sparse_dir.mkdir()
+            larger_file_model = sparse_dir / "0"
+            more_images_model = sparse_dir / "1"
+            larger_file_model.mkdir()
+            more_images_model.mkdir()
+
+            for model_dir in (larger_file_model, more_images_model):
+                for filename in ("cameras.bin", "images.bin", "points3D.bin"):
+                    (model_dir / filename).write_bytes(b"x")
+
+            (larger_file_model / "images.bin").write_bytes(b"x" * 5000)
+            (more_images_model / "images.bin").write_bytes(b"x")
+
+            def make_images(count, start):
+                return {
+                    index: SimpleNamespace(
+                        name=f"frame_{start + index:05d}.jpg",
+                        point3D_ids=np.zeros(8, dtype=np.int64),
+                    )
+                    for index in range(count)
+                }
+
+            model_data = {
+                "0": (
+                    make_images(3, 40),
+                    {index: object() for index in range(20)},
+                ),
+                "1": (
+                    make_images(5, 0),
+                    {1: object()},
+                ),
+            }
+
+            def fake_read_model(model_path, ext):
+                images, points = model_data[Path(model_path).name]
+                return {}, images, points
+
+            with patch(
+                "app.utils.best_model_selector.read_model",
+                side_effect=fake_read_model,
+            ):
+                selected = select_best_model(sparse_dir)
+
+            self.assertEqual(selected, more_images_model)
 
     def test_frame_selection_preserves_minimum_temporal_coverage(self):
         with tempfile.TemporaryDirectory() as directory:
