@@ -163,8 +163,12 @@ def run_pipeline(job_id: str, uid: str):
 
             with open(scene_path, "r", encoding="utf-8") as file:
                 scene = json.load(file)
-            scene.setdefault("assets", {})["gaussian_splats"] = (
+            scene_assets = scene.setdefault("assets", {})
+            scene_assets["gaussian_splats"] = (
                 f"/jobs/{job_id}/results/gaussian/{gaussian_asset_path.name}"
+            )
+            scene_assets["gaussian_splats_ply"] = (
+                f"/jobs/{job_id}/results/gaussian/{gaussian_path.name}"
             )
             with open(scene_path, "w", encoding="utf-8") as file:
                 json.dump(scene, file, indent=2)
