@@ -107,11 +107,11 @@ def select_reconstruction_frames(
     if len(selected_paths) < minimum_selected:
         logger.warning(
             "Relaxed frame selection retained only {} frames; "
-            "using the 20 sharpest readable frames with temporal ordering",
+            "using the sharpest readable frame from temporal bins",
             len(selected_paths),
         )
         fallback_count = min(
-            max(20, int(len(records) * 0.5)),
+            max(minimum_selected, int(len(records) * 0.5)),
             len(records),
         )
         chosen = []
