@@ -1,6 +1,6 @@
 import React, { useMemo, useEffect, useState, useCallback } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { OrbitControls, PerformanceMonitor } from "@react-three/drei";
 import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
 import { GaussianSplatPLYLoader } from "three/addons/loaders/GaussianSplatPLYLoader.js";
 import { KSPLATLoader } from "three/addons/loaders/KSPLATLoader.js";
@@ -141,7 +141,7 @@ const GaussianSplatLayer = ({
         }
 
         activeSplat = new GaussianSplat(parsedGeometry, {
-          antialiased: false,
+          antialiased: true,
         });
         activeSplat.scale.set(1, -1, -1);
         activeSplat.updateMatrixWorld(true);
@@ -304,10 +304,19 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
     Math.max(0, sceneData.assets?.gaussian_splats_sh_degree ?? 2),
   );
   const densePointCloudUrl = sceneData.assets?.dense_pointcloud;
+  const [renderDpr, setRenderDpr] = useState(1);
+  const [maxRenderDpr, setMaxRenderDpr] = useState(1);
   const [viewMode, setViewMode] = useState<SceneViewMode>(
     gaussianUrl ? "gaussian" : "colmap",
   );
   const [gaussianError, setGaussianError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const deviceDpr = window.devicePixelRatio || 1;
+    const cappedDpr = Math.min(2, Math.max(1, deviceDpr));
+    setMaxRenderDpr(cappedDpr);
+    setRenderDpr(cappedDpr);
+  }, []);
 
   const handleGaussianLoadError = useCallback((error: unknown) => {
     const message =
@@ -373,7 +382,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
       )}
 
       <Canvas
-        dpr={1}
+        dpr={renderDpr}
         gl={async (defaults) => {
           const renderer = new THREE_WEBGPU.WebGPURenderer({
             ...defaults,
@@ -391,7 +400,17 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
           far: 5000,
           fov: 60,
         }}
-      >
+        >
+        <PerformanceMonitor
+          factor={1}
+          bounds={(refreshRate) => (refreshRate > 90 ? [50, 90] : [50, 60])}
+          onChange={({ factor }) => {
+            setRenderDpr(
+              Math.max(1, Math.min(maxRenderDpr, 1 + (maxRenderDpr - 1) * factor)),
+            );
+          }}
+          onFallback={() => setRenderDpr(1)}
+        />
         <OrbitControls
           makeDefault
           enableDamping
