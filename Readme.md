@@ -262,7 +262,16 @@ GSPLAT_SH_DEGREE_INTERVAL=1000
 GSPLAT_MAX_STEPS=7000
 ```
 
-The current `@mkkellogg/gaussian-splats-3d` viewer supports SH rendering up to degree 2. The conversion step therefore writes a degree-two `point_cloud.ksplat` for interactive viewing, while retaining the full degree-three PLY as `gaussian_splats_ply` in the scene assets.
+The interactive viewer uses the native Gaussian Splat renderer and loaders from Three.js r188. It reads the full `gaussian_splats_ply` asset first, detects the stored SH degree from its PLY header, and renders SH degrees 0 through 3. The viewer uses `WebGPURenderer`, which falls back to its WebGL 2 backend when WebGPU is unavailable. The compact degree-two `point_cloud.ksplat` remains available as a compatibility fallback; new scenes prefer the full degree-three PLY.
+
+Run the frontend SH3 loader test and production build with:
+
+```bash
+cd web
+npm ci
+npm run test:gaussian-sh3
+npm run build
+```
 
 #### Local SH tests
 
