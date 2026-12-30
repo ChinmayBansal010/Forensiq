@@ -89,9 +89,11 @@ const DensePointCloud = ({ url }: { url: string }) => {
 
 const GaussianSplatLayer = ({
   url,
+  shDegree,
   onLoadError,
 }: {
   url: string;
+  shDegree: number;
   onLoadError: (error: unknown) => void;
 }) => {
   const { camera } = useThree();
@@ -103,7 +105,7 @@ const GaussianSplatLayer = ({
     let assetObjectUrl: string | null = null;
     const activeViewer = new DropInViewer({
       gpuAcceleratedSort: false,
-      sphericalHarmonicsDegree: 2,
+      sphericalHarmonicsDegree: shDegree,
       sharedMemoryForWorkers: false,
       integerBasedSort: true,
       enableSIMDInSort: true,
@@ -133,7 +135,7 @@ const GaussianSplatLayer = ({
           progressiveLoad: false,
           splatAlphaRemovalThreshold: 1,
         });
-        activeViewer.setActiveSphericalHarmonicsDegrees(2);
+        activeViewer.setActiveSphericalHarmonicsDegrees(shDegree);
 
         if (disposed || !activeViewer.splatMesh) return;
 
@@ -286,6 +288,10 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
   onDepthClick,
 }) => {
   const gaussianUrl = sceneData.assets?.gaussian_splats;
+  const gaussianShDegree = Math.min(
+    2,
+    Math.max(0, sceneData.assets?.gaussian_splats_sh_degree ?? 2),
+  );
   const densePointCloudUrl = sceneData.assets?.dense_pointcloud;
   const [viewMode, setViewMode] = useState<SceneViewMode>(
     gaussianUrl ? "gaussian" : "colmap",
@@ -386,6 +392,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
           <GaussianSplatLayer
             key={gaussianUrl}
             url={gaussianUrl}
+            shDegree={gaussianShDegree}
             onLoadError={handleGaussianLoadError}
           />
         ) : (
