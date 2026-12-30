@@ -74,7 +74,10 @@ def select_reconstruction_frames(
             if sharpness < min_sharpness:
                 continue
 
-            force_coverage = index - last_selected_index >= max_skip_frames
+            force_coverage = (
+                index - last_selected_index >= max_skip_frames
+                or index == records[-1][0]
+            )
             novel_view = previous_thumbnail is None
             if previous_thumbnail is not None:
                 difference = float(
