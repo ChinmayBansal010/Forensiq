@@ -115,6 +115,9 @@ def run_pipeline(job_id: str, uid: str):
             output_dir=job_dir / "recon",
         )
 
+        if not best_model_dir.exists():
+            raise RuntimeError("Selected sparse model does not exist")
+
         dense_point_cloud_path = None
         dense_enabled = os.getenv("COLMAP_DENSE_MVS_ENABLED", "1").strip().lower() not in {
             "0", "false", "no", "off"
@@ -133,9 +136,6 @@ def run_pipeline(job_id: str, uid: str):
                     "Dense MVS failed for job {}; continuing with sparse COLMAP initialization",
                     job_id,
                 )
-
-        if not best_model_dir.exists():
-            raise RuntimeError("Selected sparse model does not exist")
 
         scene_path = build_scene_json(
             model_dir=best_model_dir,

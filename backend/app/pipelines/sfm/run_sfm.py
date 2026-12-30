@@ -272,7 +272,7 @@ def run_colmap_dense_mvs(
     _run_colmap(patch_command, "PatchMatch stereo")
 
     fusion_help = _get_command_help(colmap, "stereo_fusion")
-    fusion_input_option = _find_option(fusion_help, ["StereoFusion.input_type"], required=False)
+    fusion_input_option = _find_option(fusion_help, ["input_type", "StereoFusion.input_type"], required=False)
     fused_path = dense_dir / "fused.ply"
     fusion_command = [
         colmap, "stereo_fusion",
