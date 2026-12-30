@@ -785,7 +785,10 @@ def train_gaussian_splats(
                 )
                 if metrics["psnr"] > best_validation_psnr:
                     best_validation_psnr = metrics["psnr"]
-                    best_validation_metrics = metrics
+                    best_validation_metrics = {
+                        **metrics,
+                        "sh_degree": active_sh_degree,
+                    }
                     torch.save(
                         {
                             name: parameter.detach().cpu()
@@ -808,9 +811,10 @@ def train_gaussian_splats(
             map_location=device,
             weights_only=True,
         )
-        with torch.no_grad():
-            for name, parameter in params.items():
-                parameter.copy_(best_parameters[name])
+        for name in list(params.keys()):
+            params[name] = torch.nn.Parameter(
+                best_parameters[name].to(device=device).contiguous()
+            )
         best_checkpoint_path.unlink()
         logger.info(
             "Restored best held-out checkpoint: PSNR {:.3f} dB | SSIM {:.5f}",
@@ -850,7 +854,10 @@ def train_gaussian_splats(
             if best_validation_metrics is not None else 0
         ),
         "max_sh_degree": max_sh_degree,
-        "final_sh_degree": last_active_sh_degree,
+        "final_sh_degree": (
+            int(best_validation_metrics["sh_degree"])
+            if best_validation_metrics is not None else last_active_sh_degree
+        ),
         "sh_degree_interval": sh_degree_interval,
         "model": str(output_path),
     }
