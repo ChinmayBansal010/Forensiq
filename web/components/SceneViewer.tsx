@@ -52,6 +52,89 @@ const BACKGROUND_COLORS: Record<BackgroundPreset, string> = {
   black: "#05070d",
 };
 
+function selectSpatialPreviewIndices(
+  source: THREE.BufferGeometry,
+  targetCount: number,
+): number[] {
+  const position = source.getAttribute("position");
+  if (!position) {
+    throw new Error("Gaussian geometry has no position attribute.");
+  }
+
+  const sourceCount = position.count;
+  if (sourceCount <= targetCount) {
+    return Array.from({ length: sourceCount }, (_, index) => index);
+  }
+
+  source.computeBoundingBox();
+  const bounds = source.boundingBox;
+  if (!bounds) {
+    return Array.from({ length: targetCount }, (_, index) =>
+      Math.min(sourceCount - 1, Math.floor((index * sourceCount) / targetCount)),
+    );
+  }
+
+  const lower = [bounds.min.x, bounds.min.y, bounds.min.z];
+  const ranges = [
+    Math.max(bounds.max.x - bounds.min.x, 0),
+    Math.max(bounds.max.y - bounds.min.y, 0),
+    Math.max(bounds.max.z - bounds.min.z, 0),
+  ];
+  const sceneExtent = Math.max(
+    Math.hypot(ranges[0], ranges[1], ranges[2]),
+    1e-6,
+  );
+  const activeDimensions = Math.max(
+    1,
+    ranges.filter((range) => range > sceneExtent * 1e-5).length,
+  );
+  const minimumRange = sceneExtent * 1e-5;
+  let voxelSizes = ranges.map(
+    (range) => Math.max(range, minimumRange) / Math.sqrt(targetCount),
+  );
+  const opacity = source.getAttribute("opacity");
+  let selected: number[] = [];
+
+  for (let attempt = 0; attempt < 32; attempt += 1) {
+    const cells = new Map<string, { index: number; score: number }>();
+    for (let index = 0; index < sourceCount; index += 1) {
+      const cellX = Math.floor((position.getX(index) - lower[0]) / voxelSizes[0]);
+      const cellY = Math.floor((position.getY(index) - lower[1]) / voxelSizes[1]);
+      const cellZ = Math.floor((position.getZ(index) - lower[2]) / voxelSizes[2]);
+      const key = `${cellX},${cellY},${cellZ}`;
+      const score = opacity ? opacity.getX(index) : 0;
+      const previous = cells.get(key);
+      if (!previous || score > previous.score) {
+        cells.set(key, { index, score });
+      }
+    }
+
+    selected = Array.from(cells.values(), (entry) => entry.index);
+    if (selected.length <= targetCount) {
+      break;
+    }
+
+    const adjustment = Math.max(
+      1.05,
+      Math.pow(selected.length / targetCount, 1 / activeDimensions) * 1.02,
+    );
+    voxelSizes = voxelSizes.map((size) => size * adjustment);
+  }
+
+  if (selected.length > targetCount) {
+    selected = selected
+      .map((index) => ({
+        index,
+        score: opacity ? opacity.getX(index) : 0,
+      }))
+      .sort((left, right) => right.score - left.score)
+      .slice(0, targetCount)
+      .map((entry) => entry.index);
+  }
+
+  return selected.sort((left, right) => left - right);
+}
+
 function createLodGeometry(
   source: THREE.BufferGeometry,
   maxCount: number,
@@ -66,6 +149,7 @@ function createLodGeometry(
 
   const sourceCount = position.count;
   const targetCount = Math.min(sourceCount, Math.max(1, maxCount));
+  const selectedIndices = selectSpatialPreviewIndices(source, targetCount);
   const lodGeometry = new THREE.BufferGeometry();
 
   type NumericArray = {
@@ -79,14 +163,11 @@ function createLodGeometry(
     const attribute = rawAttribute as THREE.BufferAttribute;
     const sourceArray = attribute.array as unknown as NumericArray;
     const targetArray = new sourceArray.constructor(
-      targetCount * attribute.itemSize,
+      selectedIndices.length * attribute.itemSize,
     );
 
-    for (let targetIndex = 0; targetIndex < targetCount; targetIndex += 1) {
-      const sourceIndex = Math.min(
-        sourceCount - 1,
-        Math.floor((targetIndex * sourceCount) / targetCount),
-      );
+    for (let targetIndex = 0; targetIndex < selectedIndices.length; targetIndex += 1) {
+      const sourceIndex = selectedIndices[targetIndex];
       const sourceOffset = sourceIndex * attribute.itemSize;
       targetArray.set(
         sourceArray.subarray(sourceOffset, sourceOffset + attribute.itemSize),
@@ -327,7 +408,7 @@ const GaussianSplatLayer = ({
       const sourceCount = sourceGeometry.getAttribute("position")?.count ?? 0;
       const previewLimit = Math.min(
         PREVIEW_GAUSSIAN_LIMIT,
-        Math.max(12000, Math.ceil(sourceCount * 0.2)),
+        Math.max(50000, Math.ceil(sourceCount * 0.65)),
       );
       const previewGeometry = createLodGeometry(sourceGeometry, previewLimit);
       return createGaussianSplatMesh(previewGeometry);
