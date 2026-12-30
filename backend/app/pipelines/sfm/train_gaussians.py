@@ -483,7 +483,8 @@ def train_gaussian_splats(
             [parameter],
             lr=learning_rates[name],
             eps=1e-15,
-            fused=True,
+            foreach=False,
+            fused=False,
         )
         for name, parameter in params.items()
     }
