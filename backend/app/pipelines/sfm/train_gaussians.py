@@ -229,58 +229,6 @@ def _initial_gaussians(points, max_points, device, dense_point_cloud_path=None):
     return means, colors, scales
 
 
-def _constrain_gaussian_scales(
-    means: np.ndarray,
-    linear_scales: np.ndarray,
-    global_max_scale: float,
-    max_anisotropy: float,
-) -> np.ndarray:
-    means = np.asarray(means, dtype=np.float32)
-    constrained = np.asarray(linear_scales, dtype=np.float32).copy()
-    if means.ndim != 2 or means.shape[1] != 3:
-        raise ValueError("Gaussian means must have shape Nx3.")
-    if constrained.shape != means.shape:
-        raise ValueError("Gaussian scales must have the same shape as means.")
-    if global_max_scale <= 0 or max_anisotropy < 1:
-        raise ValueError("Gaussian scale and anisotropy limits must be positive.")
-
-    finite_indices = np.flatnonzero(np.isfinite(means).all(axis=1))
-    per_gaussian_max = np.full(
-        len(means),
-        float(global_max_scale),
-        dtype=np.float32,
-    )
-
-    if len(finite_indices) >= 2:
-        finite_means = means[finite_indices]
-        distances = cKDTree(finite_means).query(finite_means, k=2)[0][:, 1]
-        valid_distances = distances[
-            np.isfinite(distances) & (distances > 1e-8)
-        ]
-        if len(valid_distances):
-            median_spacing = float(np.median(valid_distances))
-            robust_spacing = np.clip(
-                distances,
-                max(median_spacing * 0.25, 1e-6),
-                max(median_spacing * 3.0, 1e-6),
-            )
-            per_gaussian_max[finite_indices] = np.minimum(
-                float(global_max_scale),
-                robust_spacing * 3.0,
-            )
-
-    constrained = np.minimum(
-        constrained,
-        per_gaussian_max[:, None],
-    )
-    smallest_scale = np.maximum(constrained.min(axis=1), 1e-8)
-    constrained = np.minimum(
-        constrained,
-        (smallest_scale * float(max_anisotropy))[:, None],
-    )
-    return np.maximum(constrained, 1e-8)
-
-
 def _write_gaussian_ply(path, params, max_gaussians: int):
     with torch.no_grad():
         means = params["means"].detach().float().cpu().numpy()
@@ -303,18 +251,8 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
     opacity_values = 1.0 / (1.0 + np.exp(-np.clip(opacities, -30.0, 30.0)))
     scene_extent = max(float(np.linalg.norm(np.ptp(means, axis=0))), 1e-6)
     max_scale = scene_extent * float(os.getenv("GSPLAT_EXPORT_MAX_SCALE_RATIO", "0.08"))
-    max_anisotropy = min(
-        float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "50.0")),
-        50.0,
-    )
+    max_anisotropy = float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "1000.0"))
     min_opacity = float(os.getenv("GSPLAT_EXPORT_MIN_OPACITY", "0.002"))
-    linear_scales = _constrain_gaussian_scales(
-        means,
-        linear_scales,
-        global_max_scale=max_scale,
-        max_anisotropy=max_anisotropy,
-    )
-    scales = np.log(linear_scales).astype(np.float32)
 
     finite = (
         np.isfinite(means).all(axis=1)
