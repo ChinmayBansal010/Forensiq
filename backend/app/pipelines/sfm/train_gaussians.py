@@ -162,7 +162,17 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
         scales = params["scales"].detach().float().cpu().numpy()
         quats = F.normalize(params["quats"].detach().float(), dim=-1).cpu().numpy()
         opacities = params["opacities"].detach().float().cpu().numpy()
-        rgb = torch.sigmoid(params["colors"].detach()).float().cpu().numpy()
+        sh_coefficients = torch.cat(
+            [params["sh0"].detach(), params["shN"].detach()],
+            dim=1,
+        ).float().cpu().numpy()
+
+    sh_basis_count = sh_coefficients.shape[1]
+    inferred_sh_degree = int(round(sh_basis_count ** 0.5)) - 1
+    if (inferred_sh_degree + 1) ** 2 != sh_basis_count or not 0 <= inferred_sh_degree <= 3:
+        raise RuntimeError(
+            f"Unsupported Gaussian SH coefficient count: {sh_basis_count}"
+        )
 
     linear_scales = np.exp(np.clip(scales, -20.0, 20.0))
     opacity_values = 1.0 / (1.0 + np.exp(-np.clip(opacities, -30.0, 30.0)))
@@ -176,7 +186,7 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
         & np.isfinite(scales).all(axis=1)
         & np.isfinite(quats).all(axis=1)
         & np.isfinite(opacities)
-        & np.isfinite(rgb).all(axis=1)
+        & np.isfinite(sh_coefficients).all(axis=(1, 2))
     )
     largest_scale = linear_scales.max(axis=1)
     smallest_scale = linear_scales.min(axis=1).clip(min=1e-8)
@@ -194,7 +204,7 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
     scales = scales[keep]
     quats = quats[keep]
     opacities = opacities[keep]
-    rgb = rgb[keep]
+    sh_coefficients = sh_coefficients[keep]
     opacity_values = opacity_values[keep]
 
     logger.info(
@@ -217,12 +227,15 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
         scales = scales[selected]
         quats = quats[selected]
         opacities = opacities[selected]
-        rgb = rgb[selected]
+        sh_coefficients = sh_coefficients[selected]
 
-    sh_dc = (rgb - 0.5) / _SH_C0
+    sh_dc = sh_coefficients[:, 0, :]
+    sh_rest = sh_coefficients[:, 1:, :].transpose(0, 2, 1).reshape(
+        len(sh_coefficients), -1
+    )
     normals = np.zeros_like(means, dtype=np.float32)
     columns = np.concatenate(
-        [means, normals, sh_dc, opacities[:, None], scales, quats],
+        [means, normals, sh_dc, sh_rest, opacities[:, None], scales, quats],
         axis=1,
     ).astype("<f4")
 
@@ -239,6 +252,7 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
         "property float f_dc_0",
         "property float f_dc_1",
         "property float f_dc_2",
+        *[f"property float f_rest_{index}" for index in range(3 * (sh_basis_count - 1))],
         "property float opacity",
         "property float scale_0",
         "property float scale_1",
@@ -258,12 +272,16 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
     return len(columns)
 
 
-def _validate_gaussian_ply(path: Path, expected_count: int) -> int:
+def _validate_gaussian_ply(
+    path: Path,
+    expected_count: int,
+    expected_sh_degree: int,
+) -> int:
     if not path.is_file() or path.stat().st_size == 0:
         raise RuntimeError(f"Gaussian PLY export is missing or empty: {path}")
 
     vertex_count = None
-    property_count = 0
+    property_names = []
     header_complete = False
 
     with path.open("rb") as file:
@@ -277,7 +295,7 @@ def _validate_gaussian_ply(path: Path, expected_count: int) -> int:
             if line.startswith("element vertex "):
                 vertex_count = int(line.split()[-1])
             elif line.startswith("property "):
-                property_count += 1
+                property_names.append(line.split()[-1])
             elif line == "end_header":
                 header_complete = True
                 break
@@ -289,21 +307,42 @@ def _validate_gaussian_ply(path: Path, expected_count: int) -> int:
                 f"Gaussian PLY vertex count mismatch: header={vertex_count}, "
                 f"expected={expected_count}"
             )
-        if property_count != 17:
+        expected_property_names = [
+            "x", "y", "z", "nx", "ny", "nz",
+            "f_dc_0", "f_dc_1", "f_dc_2",
+            *[f"f_rest_{index}" for index in range(3 * ((expected_sh_degree + 1) ** 2 - 1))],
+            "opacity", "scale_0", "scale_1", "scale_2",
+            "rot_0", "rot_1", "rot_2", "rot_3",
+        ]
+        if property_names != expected_property_names:
             raise RuntimeError(
-                f"Gaussian PLY has {property_count} properties; expected 17."
+                "Gaussian PLY properties do not match the expected "
+                f"SH degree {expected_sh_degree} layout."
             )
 
+        property_count = len(property_names)
         values = np.fromfile(file, dtype="<f4", count=vertex_count * property_count)
         if values.size != vertex_count * property_count:
             raise RuntimeError(
                 f"Gaussian PLY is truncated: found {values.size} float values; "
                 f"expected {vertex_count * property_count}."
             )
+        if file.read(1):
+            raise RuntimeError("Gaussian PLY contains unexpected trailing binary data.")
         if not np.isfinite(values).all():
             raise RuntimeError("Gaussian PLY contains non-finite values.")
 
     return vertex_count
+
+
+def _active_sh_degree(step: int, max_degree: int, degree_interval: int) -> int:
+    if step < 0:
+        raise ValueError("Training step cannot be negative.")
+    if not 0 <= max_degree <= 3:
+        raise ValueError("Maximum SH degree must be between 0 and 3.")
+    if degree_interval < 1:
+        raise ValueError("SH degree interval must be at least one step.")
+    return min(step // degree_interval, max_degree)
 
 
 def train_gaussian_splats(
@@ -325,10 +364,16 @@ def train_gaussian_splats(
     max_gaussians = int(os.getenv("GSPLAT_MAX_GAUSSIANS", "120000"))
     max_steps = int(os.getenv("GSPLAT_MAX_STEPS", "7000"))
     max_image_size = int(os.getenv("GSPLAT_MAX_IMAGE_SIZE", "896"))
+    max_sh_degree = int(os.getenv("GSPLAT_MAX_SH_DEGREE", "3"))
+    sh_degree_interval = int(os.getenv("GSPLAT_SH_DEGREE_INTERVAL", "1000"))
     if max_steps < 1:
         raise ValueError("GSPLAT_MAX_STEPS must be greater than zero.")
     if max_image_size < 64:
         raise ValueError("GSPLAT_MAX_IMAGE_SIZE must be at least 64.")
+    if not 0 <= max_sh_degree <= 3:
+        raise ValueError("GSPLAT_MAX_SH_DEGREE must be between 0 and 3.")
+    if sh_degree_interval < 1:
+        raise ValueError("GSPLAT_SH_DEGREE_INTERVAL must be at least one.")
 
     means, initial_colors, initial_scales = _initial_gaussians(
         points,
@@ -396,6 +441,13 @@ def train_gaussian_splats(
             image_cache_bytes / (1024 ** 3),
         )
 
+    initial_sh = torch.zeros(
+        (len(means), (max_sh_degree + 1) ** 2, 3),
+        device=device,
+        dtype=torch.float32,
+    )
+    initial_sh[:, 0, :] = (initial_colors - 0.5) / _SH_C0
+
     params = torch.nn.ParameterDict(
         {
             "means": torch.nn.Parameter(means),
@@ -413,7 +465,8 @@ def train_gaussian_splats(
                     device=device,
                 )
             ),
-            "colors": torch.nn.Parameter(torch.logit(initial_colors)),
+            "sh0": torch.nn.Parameter(initial_sh[:, :1, :]),
+            "shN": torch.nn.Parameter(initial_sh[:, 1:, :]),
         }
     )
 
@@ -422,7 +475,8 @@ def train_gaussian_splats(
         "scales": 5.0e-3,
         "quats": 1.0e-3,
         "opacities": 5.0e-2,
-        "colors": 2.5e-3,
+        "sh0": 2.5e-3,
+        "shN": 2.5e-3 / 20.0,
     }
     optimizers = {
         name: torch.optim.Adam(
@@ -454,15 +508,31 @@ def train_gaussian_splats(
     strategy_state = strategy.initialize_state(scene_scale=scene_extent)
 
     logger.info(
-        "Starting gsplat training: {} images, {} initial Gaussians, {} steps, image max {}",
+        "Starting gsplat training: {} images, {} initial Gaussians, {} steps, image max {}, max SH degree {}, degree interval {}",
         len(training_views),
         len(means),
         max_steps,
         max_image_size,
+        max_sh_degree,
+        sh_degree_interval,
     )
 
     last_loss = None
+    last_active_sh_degree = -1
     for step in range(max_steps):
+        active_sh_degree = _active_sh_degree(
+            step,
+            max_sh_degree,
+            sh_degree_interval,
+        )
+        if active_sh_degree != last_active_sh_degree:
+            logger.info(
+                "Activating spherical harmonics degree {} at training step {}",
+                active_sh_degree,
+                step,
+            )
+            last_active_sh_degree = active_sh_degree
+
         view = random.choice(training_views)
         target = view["target"]
         intrinsics = view["intrinsics"]
@@ -475,13 +545,13 @@ def train_gaussian_splats(
             quats=F.normalize(params["quats"], dim=-1),
             scales=torch.exp(params["scales"]),
             opacities=torch.sigmoid(params["opacities"]),
-            colors=torch.sigmoid(params["colors"]),
+            colors=torch.cat([params["sh0"], params["shN"]], dim=1),
             viewmats=view["viewmat"],
             Ks=intrinsics,
             width=target.shape[2],
             height=target.shape[1],
             packed=True,
-            sh_degree=None,
+            sh_degree=active_sh_degree,
             rasterize_mode="antialiased",
         )
 
@@ -526,7 +596,11 @@ def train_gaussian_splats(
     torch.cuda.synchronize()
     logger.info("Exporting Gaussian PLY to {}", output_path)
     exported_count = _write_gaussian_ply(output_path, params, max_gaussians)
-    validated_count = _validate_gaussian_ply(output_path, exported_count)
+    validated_count = _validate_gaussian_ply(
+        output_path,
+        exported_count,
+        expected_sh_degree=max_sh_degree,
+    )
     output_size_mb = output_path.stat().st_size / (1024.0 * 1024.0)
 
     result = {
@@ -537,6 +611,9 @@ def train_gaussian_splats(
         "validated_gaussian_count": validated_count,
         "output_size_mb": round(output_size_mb, 2),
         "final_loss": last_loss,
+        "max_sh_degree": max_sh_degree,
+        "final_sh_degree": last_active_sh_degree,
+        "sh_degree_interval": sh_degree_interval,
         "model": str(output_path),
     }
     logger.info(
