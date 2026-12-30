@@ -75,7 +75,7 @@ class GaussianSphericalHarmonicsTests(unittest.TestCase):
             self.assertEqual(validated_count, gaussian_count)
 
             file_bytes = output_path.read_bytes()
-            header_end = file_bytes.index(b"end_header\\n") + len(b"end_header\\n")
+            header_end = file_bytes.index(b"end_header" + bytes([10])) + len(b"end_header") + 1
             header = file_bytes[:header_end].decode("ascii")
             properties = [
                 line.split()[-1]
