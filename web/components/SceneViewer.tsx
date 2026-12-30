@@ -194,7 +194,7 @@ const GaussianSplatLayer = ({
         });
       setViewer((current) => (current === activeViewer ? null : current));
     };
-  }, [camera, controls, onLoadError, url]);
+  }, [camera, controls, onLoadError, shDegree, url]);
 
   return viewer ? (
     <primitive object={viewer} scale={[1, -1, -1]} dispose={null} />
