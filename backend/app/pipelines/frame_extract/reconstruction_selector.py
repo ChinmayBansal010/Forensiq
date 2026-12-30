@@ -166,7 +166,7 @@ def select_reconstruction_frames(
 
         best_coverage_record = max(
             coverage_candidates,
-            key=lambda record: record[2],
+            key=lambda record: (record[2], record[0]),
         )
         selected_indices.add(best_coverage_record[0])
         cursor = best_coverage_record[0]
