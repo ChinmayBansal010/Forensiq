@@ -546,6 +546,8 @@ def train_gaussian_splats(
         sh_degree_interval,
     )
 
+    resolution_stages = sorted({min(max_image_size, size) for size in (512, 896, 1280)})
+    last_resolution = None
     last_loss = None
     last_active_sh_degree = -1
     for step in range(max_steps):
@@ -568,6 +570,28 @@ def train_gaussian_splats(
         if target.device != device:
             target = target.to(device, non_blocking=True)
             intrinsics = intrinsics.to(device, non_blocking=True)
+
+        stage_index = min(
+            len(resolution_stages) - 1,
+            step * len(resolution_stages) // max_steps,
+        )
+        stage_resolution = resolution_stages[stage_index]
+        if stage_resolution != last_resolution:
+            logger.info("Gaussian training resolution stage: {}px", stage_resolution)
+            last_resolution = stage_resolution
+        source_height, source_width = target.shape[1:3]
+        scale = min(1.0, stage_resolution / max(source_width, source_height))
+        stage_width = max(1, int(round(source_width * scale)))
+        stage_height = max(1, int(round(source_height * scale)))
+        if stage_width != source_width or stage_height != source_height:
+            target = F.interpolate(
+                target.permute(0, 3, 1, 2),
+                size=(stage_height, stage_width),
+                mode="area",
+            ).permute(0, 2, 3, 1).contiguous()
+            intrinsics = intrinsics.clone()
+            intrinsics[:, 0, :] *= stage_width / source_width
+            intrinsics[:, 1, :] *= stage_height / source_height
 
         rendered, _, info = rasterization(
             means=params["means"],
