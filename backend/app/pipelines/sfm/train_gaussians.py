@@ -229,6 +229,58 @@ def _initial_gaussians(points, max_points, device, dense_point_cloud_path=None):
     return means, colors, scales
 
 
+def _constrain_gaussian_scales(
+    means: np.ndarray,
+    linear_scales: np.ndarray,
+    global_max_scale: float,
+    max_anisotropy: float,
+) -> np.ndarray:
+    means = np.asarray(means, dtype=np.float32)
+    constrained = np.asarray(linear_scales, dtype=np.float32).copy()
+    if means.ndim != 2 or means.shape[1] != 3:
+        raise ValueError("Gaussian means must have shape Nx3.")
+    if constrained.shape != means.shape:
+        raise ValueError("Gaussian scales must have the same shape as means.")
+    if global_max_scale <= 0 or max_anisotropy < 1:
+        raise ValueError("Gaussian scale and anisotropy limits must be positive.")
+
+    finite_indices = np.flatnonzero(np.isfinite(means).all(axis=1))
+    per_gaussian_max = np.full(
+        len(means),
+        float(global_max_scale),
+        dtype=np.float32,
+    )
+
+    if len(finite_indices) >= 2:
+        finite_means = means[finite_indices]
+        distances = cKDTree(finite_means).query(finite_means, k=2)[0][:, 1]
+        valid_distances = distances[
+            np.isfinite(distances) & (distances > 1e-8)
+        ]
+        if len(valid_distances):
+            median_spacing = float(np.median(valid_distances))
+            robust_spacing = np.clip(
+                distances,
+                max(median_spacing * 0.25, 1e-6),
+                max(median_spacing * 3.0, 1e-6),
+            )
+            per_gaussian_max[finite_indices] = np.minimum(
+                float(global_max_scale),
+                robust_spacing * 3.0,
+            )
+
+    constrained = np.minimum(
+        constrained,
+        per_gaussian_max[:, None],
+    )
+    smallest_scale = np.maximum(constrained.min(axis=1), 1e-8)
+    constrained = np.minimum(
+        constrained,
+        (smallest_scale * float(max_anisotropy))[:, None],
+    )
+    return np.maximum(constrained, 1e-8)
+
+
 def _write_gaussian_ply(path, params, max_gaussians: int):
     with torch.no_grad():
         means = params["means"].detach().float().cpu().numpy()
@@ -251,8 +303,15 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
     opacity_values = 1.0 / (1.0 + np.exp(-np.clip(opacities, -30.0, 30.0)))
     scene_extent = max(float(np.linalg.norm(np.ptp(means, axis=0))), 1e-6)
     max_scale = scene_extent * float(os.getenv("GSPLAT_EXPORT_MAX_SCALE_RATIO", "0.08"))
-    max_anisotropy = float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "1000.0"))
+    max_anisotropy = float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "50.0"))
     min_opacity = float(os.getenv("GSPLAT_EXPORT_MIN_OPACITY", "0.002"))
+    linear_scales = _constrain_gaussian_scales(
+        means,
+        linear_scales,
+        global_max_scale=max_scale,
+        max_anisotropy=max_anisotropy,
+    )
+    scales = np.log(linear_scales).astype(np.float32)
 
     finite = (
         np.isfinite(means).all(axis=1)
@@ -484,7 +543,8 @@ def train_gaussian_splats(
         raise RuntimeError("COLMAP sparse model contains no registered images.")
 
     max_points = int(os.getenv("GSPLAT_MAX_INITIAL_GAUSSIANS", "50000"))
-    max_gaussians = int(os.getenv("GSPLAT_MAX_GAUSSIANS", "120000"))
+    max_gaussians = int(os.getenv("GSPLAT_MAX_GAUSSIANS", "200000"))
+    growth_stop_ratio = float(os.getenv("GSPLAT_GROWTH_STOP_RATIO", "0.98"))
     max_steps = int(os.getenv("GSPLAT_MAX_STEPS", "12000"))
     max_image_size = int(os.getenv("GSPLAT_MAX_IMAGE_SIZE", "1280"))
     max_sh_degree = int(os.getenv("GSPLAT_MAX_SH_DEGREE", "3"))
@@ -492,6 +552,10 @@ def train_gaussian_splats(
     validation_interval = max(100, int(os.getenv("GSPLAT_VALIDATION_INTERVAL", "1000")))
     if max_steps < 1:
         raise ValueError("GSPLAT_MAX_STEPS must be greater than zero.")
+    if max_gaussians < 1:
+        raise ValueError("GSPLAT_MAX_GAUSSIANS must be greater than zero.")
+    if not 0.0 < growth_stop_ratio <= 1.0:
+        raise ValueError("GSPLAT_GROWTH_STOP_RATIO must be in the range (0, 1].")
     if max_image_size < 64:
         raise ValueError("GSPLAT_MAX_IMAGE_SIZE must be at least 64.")
     if not 0 <= max_sh_degree <= 3:
@@ -673,6 +737,7 @@ def train_gaussian_splats(
     best_checkpoint_path = output_path.with_suffix(".best.pt")
     best_checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
     growth_stopped = False
+    growth_stop_count = max(1, int(max_gaussians * growth_stop_ratio))
     for step in range(max_steps):
         active_sh_degree = _active_sh_degree(
             step,
@@ -744,14 +809,15 @@ def train_gaussian_splats(
 
         if (
             not growth_stopped
-            and len(params["means"]) >= int(max_gaussians * 0.9)
+            and len(params["means"]) >= growth_stop_count
         ):
             strategy.grow_grad2d = float("inf")
             growth_stopped = True
             logger.warning(
-                "Gaussian count reached the configured growth budget ({}); "
+                "Gaussian count reached the configured growth budget ({} of {}); "
                 "continuing opacity pruning without further densification",
                 len(params["means"]),
+                max_gaussians,
             )
 
         strategy.step_post_backward(
