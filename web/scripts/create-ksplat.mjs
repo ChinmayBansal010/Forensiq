@@ -47,8 +47,21 @@ const vertexCount = Number(vertexMatch[1]);
 const propertyLines = header
   .split(/\r?\n/)
   .filter((line) => line.startsWith("property "));
-if (propertyLines.length !== 62) {
-  throw new Error(`Expected 62 Gaussian properties for SH degree 3, found ${propertyLines.length}.`);
+const restPropertyCount = propertyLines.filter((line) =>
+  /^property float f_rest_\d+$/.test(line),
+).length;
+if (restPropertyCount % 3 !== 0) {
+  throw new Error("Gaussian PLY has an incomplete set of SH color coefficients.");
+}
+const sourceShBasisCount = restPropertyCount / 3 + 1;
+const sourceShDegree = Math.round(Math.sqrt(sourceShBasisCount)) - 1;
+if (
+  sourceShDegree < 0 ||
+  sourceShDegree > 3 ||
+  (sourceShDegree + 1) ** 2 !== sourceShBasisCount ||
+  propertyLines.length !== 14 + 3 * sourceShBasisCount
+) {
+  throw new Error("Gaussian PLY properties do not match a supported SH degree 0 through 3.");
 }
 if (
   propertyLines[0] !== "property float x" ||
@@ -111,5 +124,5 @@ fs.writeFileSync(outputPath, Buffer.from(splatBuffer.bufferData));
 
 const outputSize = fs.statSync(outputPath).size;
 process.stdout.write(
-  `Converted ${splatArray.splatCount ?? "Gaussian"} splats to KSPLAT: ${outputSize} bytes\n`,
+  `Converted ${splatArray.splatCount ?? "Gaussian"} splats to KSPLAT (SH degree ${Math.min(outputShDegree, sourceShDegree)}): ${outputSize} bytes\n`,
 );
