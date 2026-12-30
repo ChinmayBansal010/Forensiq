@@ -170,7 +170,7 @@ def _initial_gaussians(points, max_points, device, dense_point_cloud_path=None):
                 if len(dense_xyz) > max_points:
                     selected = _spatially_balanced_indices(
                         dense_xyz,
-                        dense_rgb.mean(axis=1),
+                        np.zeros(len(dense_rgb), dtype=np.float32),
                         max_points,
                     )
                     dense_xyz = dense_xyz[selected]
@@ -633,7 +633,7 @@ def train_gaussian_splats(
         refine_stop_iter=max(1, int(max_steps * 0.85)),
         refine_every=100,
         reset_every=max(100, min(3000, max_steps // 2)),
-        pause_refine_after_reset=100,
+        pause_refine_after_reset=min(max(100, len(training_views)), 1000),
     )
     strategy.check_sanity(params, optimizers)
     strategy_state = strategy.initialize_state(scene_scale=scene_extent)
@@ -656,6 +656,7 @@ def train_gaussian_splats(
     best_validation_metrics = None
     best_checkpoint_path = output_path.with_suffix(".best.pt")
     best_checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+    growth_stopped = False
     for step in range(max_steps):
         active_sh_degree = _active_sh_degree(
             step,
@@ -725,17 +726,26 @@ def train_gaussian_splats(
         loss = F.l1_loss(rendered, target) + 0.2 * _ssim_loss(rendered, target)
         loss.backward()
 
-        if len(params["means"]) < max_gaussians:
-            strategy.step_post_backward(
-                params,
-                optimizers,
-                strategy_state,
-                step,
-                info,
-                packed=True,
+        if (
+            not growth_stopped
+            and len(params["means"]) >= int(max_gaussians * 0.9)
+        ):
+            strategy.grow_grad2d = float("inf")
+            growth_stopped = True
+            logger.warning(
+                "Gaussian count reached the configured growth budget ({}); "
+                "continuing opacity pruning without further densification",
+                len(params["means"]),
             )
-        elif strategy.refine_stop_iter > step:
-            strategy.refine_stop_iter = step
+
+        strategy.step_post_backward(
+            params,
+            optimizers,
+            strategy_state,
+            step,
+            info,
+            packed=True,
+        )
 
         means_lr = learning_rates["means"] * (0.1 ** (step / max_steps))
         optimizers["means"].param_groups[0]["lr"] = means_lr

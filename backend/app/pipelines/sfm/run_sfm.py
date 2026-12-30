@@ -1,8 +1,8 @@
 import os
 import shutil
+import subprocess
 
 import numpy as np
-import subprocess
 from pathlib import Path
 
 from app.core.logger import get_logger
@@ -326,7 +326,7 @@ def run_colmap_dense_mvs(
     image_dir: Path,
     output_dir: Path,
 ) -> Path:
-    cameras, registered_images, _ = read_model(str(model_dir), ext=".bin")
+    _, registered_images, _ = read_model(str(model_dir), ext=".bin")
     available_images = {
         image_id: image
         for image_id, image in registered_images.items()

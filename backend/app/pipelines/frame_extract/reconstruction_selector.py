@@ -101,7 +101,7 @@ def select_reconstruction_frames(
         )
         selected_paths = select_with_threshold(blur_threshold * 0.35)
 
-    if len(selected_paths) < 20:
+    if len(selected_paths) < minimum_selected:
         logger.warning(
             "Relaxed frame selection retained only {} frames; "
             "using the 20 sharpest readable frames with temporal ordering",
