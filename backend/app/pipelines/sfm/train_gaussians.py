@@ -402,6 +402,45 @@ def _validate_gaussian_ply(
     return vertex_count
 
 
+def _evaluate_views(params, views, sh_degree: int, device) -> dict | None:
+    if not views:
+        return None
+
+    psnr_values = []
+    ssim_values = []
+    with torch.no_grad():
+        for view in views:
+            target = view["target"]
+            intrinsics = view["intrinsics"]
+            if target.device != device:
+                target = target.to(device, non_blocking=True)
+                intrinsics = intrinsics.to(device, non_blocking=True)
+
+            rendered, _, _ = rasterization(
+                means=params["means"],
+                quats=F.normalize(params["quats"], dim=-1),
+                scales=torch.exp(params["scales"]),
+                opacities=torch.sigmoid(params["opacities"]),
+                colors=torch.cat([params["sh0"], params["shN"]], dim=1),
+                viewmats=view["viewmat"],
+                Ks=intrinsics,
+                width=target.shape[2],
+                height=target.shape[1],
+                packed=True,
+                sh_degree=sh_degree,
+                rasterize_mode="antialiased",
+            )
+            mse = float(F.mse_loss(rendered.clamp(0.0, 1.0), target).item())
+            psnr_values.append(-10.0 * float(np.log10(max(mse, 1e-10))))
+            ssim_values.append(1.0 - float(_ssim_loss(rendered, target).item()))
+
+    return {
+        "psnr": float(np.mean(psnr_values)),
+        "ssim": float(np.mean(ssim_values)),
+        "views": len(views),
+    }
+
+
 def _active_sh_degree(step: int, max_degree: int, degree_interval: int) -> int:
     if step < 0:
         raise ValueError("Training step cannot be negative.")
@@ -434,6 +473,7 @@ def train_gaussian_splats(
     max_image_size = int(os.getenv("GSPLAT_MAX_IMAGE_SIZE", "1280"))
     max_sh_degree = int(os.getenv("GSPLAT_MAX_SH_DEGREE", "3"))
     sh_degree_interval = int(os.getenv("GSPLAT_SH_DEGREE_INTERVAL", "1000"))
+    validation_interval = max(100, int(os.getenv("GSPLAT_VALIDATION_INTERVAL", "1000")))
     if max_steps < 1:
         raise ValueError("GSPLAT_MAX_STEPS must be greater than zero.")
     if max_image_size < 64:
@@ -485,28 +525,49 @@ def train_gaussian_splats(
             "At least two registered COLMAP images must be available for training."
         )
 
+    validation_views = []
+    if len(training_views) >= 12:
+        validation_count = min(8, max(2, len(training_views) // 12))
+        validation_indices = set(
+            np.linspace(
+                1,
+                len(training_views) - 2,
+                num=validation_count,
+                dtype=np.int64,
+            ).tolist()
+        )
+        validation_views = [
+            view for index, view in enumerate(training_views)
+            if index in validation_indices
+        ]
+        training_views = [
+            view for index, view in enumerate(training_views)
+            if index not in validation_indices
+        ]
+
+    all_views = training_views + validation_views
     image_cache_bytes = sum(
         view["target"].numel() * view["target"].element_size()
         + view["intrinsics"].numel() * view["intrinsics"].element_size()
-        for view in training_views
+        for view in all_views
     )
     free_memory, _ = torch.cuda.mem_get_info(device)
     cache_images_on_gpu = image_cache_bytes <= free_memory * 0.5
 
     if cache_images_on_gpu:
-        for view in training_views:
+        for view in all_views:
             view["target"] = view["target"].to(device)
             view["intrinsics"] = view["intrinsics"].to(device)
         logger.info(
             "Cached {} preprocessed training images on GPU ({:.2f} GB)",
-            len(training_views),
+            len(all_views),
             image_cache_bytes / (1024 ** 3),
         )
     else:
         logger.info(
             "Cached {} preprocessed training images in CPU memory ({:.2f} GB); "
             "transferring selected images per iteration",
-            len(training_views),
+            len(all_views),
             image_cache_bytes / (1024 ** 3),
         )
 
@@ -591,6 +652,9 @@ def train_gaussian_splats(
     last_resolution = None
     last_loss = None
     last_active_sh_degree = -1
+    best_validation_psnr = float("-inf")
+    best_validation_metrics = None
+    best_checkpoint_path = output_path.with_suffix(".best.pt")
     for step in range(max_steps):
         active_sh_degree = _active_sh_degree(
             step,
@@ -672,11 +736,42 @@ def train_gaussian_splats(
         elif strategy.refine_stop_iter > step:
             strategy.refine_stop_iter = step
 
+        means_lr = learning_rates["means"] * (0.1 ** (step / max_steps))
+        optimizers["means"].param_groups[0]["lr"] = means_lr
+
         for optimizer in optimizers.values():
             optimizer.step()
             optimizer.zero_grad(set_to_none=True)
 
         last_loss = float(loss.detach().item())
+        should_validate = (
+            validation_views
+            and ((step + 1) % validation_interval == 0 or step + 1 == max_steps)
+        )
+        if should_validate:
+            metrics = _evaluate_views(
+                params,
+                validation_views,
+                sh_degree=active_sh_degree,
+                device=device,
+            )
+            if metrics is not None:
+                logger.info(
+                    "Gaussian validation at step {}: PSNR {:.3f} dB | SSIM {:.5f}",
+                    step + 1,
+                    metrics["psnr"],
+                    metrics["ssim"],
+                )
+                if metrics["psnr"] > best_validation_psnr:
+                    best_validation_psnr = metrics["psnr"]
+                    best_validation_metrics = metrics
+                    torch.save(
+                        {
+                            name: parameter.detach().cpu()
+                            for name, parameter in params.items()
+                        },
+                        best_checkpoint_path,
+                    )
         if (step + 1) % 100 == 0 or step == 0:
             logger.info(
                 "gsplat step {}/{} | loss {:.6f} | Gaussians {}",
@@ -685,6 +780,22 @@ def train_gaussian_splats(
                 last_loss,
                 len(params["means"]),
             )
+
+    if best_validation_metrics is not None and best_checkpoint_path.is_file():
+        best_parameters = torch.load(
+            best_checkpoint_path,
+            map_location=device,
+            weights_only=True,
+        )
+        with torch.no_grad():
+            for name, parameter in params.items():
+                parameter.copy_(best_parameters[name])
+        best_checkpoint_path.unlink()
+        logger.info(
+            "Restored best held-out checkpoint: PSNR {:.3f} dB | SSIM {:.5f}",
+            best_validation_metrics["psnr"],
+            best_validation_metrics["ssim"],
+        )
 
     logger.info("Gaussian optimization finished; synchronizing CUDA before export")
     torch.cuda.synchronize()
@@ -705,6 +816,18 @@ def train_gaussian_splats(
         "validated_gaussian_count": validated_count,
         "output_size_mb": round(output_size_mb, 2),
         "final_loss": last_loss,
+        "validation_psnr": (
+            round(best_validation_metrics["psnr"], 4)
+            if best_validation_metrics is not None else None
+        ),
+        "validation_ssim": (
+            round(best_validation_metrics["ssim"], 6)
+            if best_validation_metrics is not None else None
+        ),
+        "validation_views": (
+            best_validation_metrics["views"]
+            if best_validation_metrics is not None else 0
+        ),
         "max_sh_degree": max_sh_degree,
         "final_sh_degree": last_active_sh_degree,
         "sh_degree_interval": sh_degree_interval,
