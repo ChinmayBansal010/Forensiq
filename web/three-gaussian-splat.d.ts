@@ -1,5 +1,5 @@
 declare module "three/addons/objects/GaussianSplat.js" {
-  import { Box3, BufferGeometry, Mesh } from "three";
+  import { Box3, BufferGeometry, Mesh, Sphere } from "three";
 
   export class GaussianSplat extends Mesh {
     constructor(
@@ -12,7 +12,9 @@ declare module "three/addons/objects/GaussianSplat.js" {
     );
     readonly splatGeometry: BufferGeometry;
     boundingBox: Box3 | null;
+    boundingSphere: Sphere | null;
     computeBoundingBox(): void;
+    computeBoundingSphere(): void;
     dispose(): void;
   }
 }
