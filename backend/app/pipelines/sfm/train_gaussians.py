@@ -303,7 +303,10 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
     opacity_values = 1.0 / (1.0 + np.exp(-np.clip(opacities, -30.0, 30.0)))
     scene_extent = max(float(np.linalg.norm(np.ptp(means, axis=0))), 1e-6)
     max_scale = scene_extent * float(os.getenv("GSPLAT_EXPORT_MAX_SCALE_RATIO", "0.08"))
-    max_anisotropy = float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "50.0"))
+    max_anisotropy = min(
+        float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "50.0")),
+        50.0,
+    )
     min_opacity = float(os.getenv("GSPLAT_EXPORT_MIN_OPACITY", "0.002"))
     linear_scales = _constrain_gaussian_scales(
         means,
