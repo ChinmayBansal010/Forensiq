@@ -226,3 +226,64 @@ def run_colmap_sfm(
     logger.info(f"Selected sparse model: {best_model.name}")
 
     return best_model
+
+
+def run_colmap_dense_mvs(
+    model_dir: Path,
+    image_dir: Path,
+    output_dir: Path,
+) -> Path:
+    images = sorted(image_dir.glob("*.jpg"))
+    if len(images) < 20:
+        raise RuntimeError(f"Too few frames for dense MVS: {len(images)}")
+
+    colmap = _resolve_colmap_executable()
+    dense_dir = output_dir / "dense"
+    dense_dir.mkdir(parents=True, exist_ok=True)
+    max_image_size = os.getenv("COLMAP_DENSE_MAX_IMAGE_SIZE", "1600")
+    use_gpu = os.getenv("COLMAP_DENSE_USE_GPU", os.getenv("COLMAP_USE_GPU", "1")).strip().lower() not in {
+        "0", "false", "no", "off"
+    }
+    gpu_index = os.getenv("COLMAP_GPU_INDEX", "0")
+
+    undistorter_help = _get_command_help(colmap, "image_undistorter")
+    undistorter_size_option = _find_option(undistorter_help, ["max_image_size"], required=False)
+    undistorter_command = [
+        colmap, "image_undistorter",
+        "--image_path", str(image_dir.resolve()),
+        "--input_path", str(model_dir.resolve()),
+        "--output_path", str(dense_dir.resolve()),
+        "--output_type", "COLMAP",
+    ]
+    _append_option(undistorter_command, undistorter_size_option, max_image_size)
+    _run_colmap(undistorter_command, "dense image undistortion")
+
+    patch_help = _get_command_help(colmap, "patch_match_stereo")
+    patch_gpu_option = _find_option(patch_help, ["PatchMatchStereo.gpu_index"], required=False)
+    patch_geom_option = _find_option(patch_help, ["PatchMatchStereo.geom_consistency"], required=False)
+    patch_command = [
+        colmap, "patch_match_stereo",
+        "--workspace_path", str(dense_dir.resolve()),
+        "--workspace_format", "COLMAP",
+    ]
+    if use_gpu:
+        _append_option(patch_command, patch_gpu_option, gpu_index)
+    _append_option(patch_command, patch_geom_option, "true")
+    _run_colmap(patch_command, "PatchMatch stereo")
+
+    fusion_help = _get_command_help(colmap, "stereo_fusion")
+    fusion_input_option = _find_option(fusion_help, ["StereoFusion.input_type"], required=False)
+    fused_path = dense_dir / "fused.ply"
+    fusion_command = [
+        colmap, "stereo_fusion",
+        "--workspace_path", str(dense_dir.resolve()),
+        "--workspace_format", "COLMAP",
+        "--output_path", str(fused_path.resolve()),
+    ]
+    _append_option(fusion_command, fusion_input_option, "geometric")
+    _run_colmap(fusion_command, "stereo fusion")
+
+    if not fused_path.is_file() or fused_path.stat().st_size == 0:
+        raise RuntimeError("COLMAP dense stereo fusion did not produce a valid point cloud.")
+    logger.info("COLMAP dense MVS completed: {}", fused_path)
+    return fused_path

@@ -114,29 +114,55 @@ def _ssim_loss(prediction, target):
     return 1.0 - (numerator / denominator.clamp_min(1e-8)).mean()
 
 
-def _initial_gaussians(points, max_points, device):
-    valid_points = [
-        point
-        for point in points.values()
-        if len(point.image_ids) >= 2
-        and np.isfinite(point.xyz).all()
-        and np.isfinite(point.error)
-    ]
-    valid_points.sort(
-        key=lambda point: (-len(point.image_ids), float(point.error))
-    )
+def _initial_gaussians(points, max_points, device, dense_point_cloud_path=None):
+    xyz = np.empty((0, 3), dtype=np.float32)
+    rgb = np.empty((0, 3), dtype=np.float32)
 
-    if len(valid_points) > max_points:
-        valid_points = valid_points[:max_points]
+    if dense_point_cloud_path is not None and Path(dense_point_cloud_path).is_file():
+        try:
+            import open3d as o3d
 
-    if len(valid_points) < 32:
-        raise RuntimeError(
-            f"COLMAP produced only {len(valid_points)} usable 3D points; "
-            "at least 32 are required for Gaussian initialization."
+            dense_cloud = o3d.io.read_point_cloud(str(dense_point_cloud_path))
+            dense_xyz = np.asarray(dense_cloud.points, dtype=np.float32)
+            dense_rgb = np.asarray(dense_cloud.colors, dtype=np.float32)
+            valid = np.isfinite(dense_xyz).all(axis=1)
+            if dense_rgb.shape == dense_xyz.shape:
+                valid &= np.isfinite(dense_rgb).all(axis=1)
+            else:
+                dense_rgb = np.full_like(dense_xyz, 0.5)
+            dense_xyz = dense_xyz[valid]
+            dense_rgb = np.clip(dense_rgb[valid], 0.01, 0.99)
+            if len(dense_xyz) >= 32:
+                if len(dense_xyz) > max_points:
+                    rng = np.random.default_rng(42)
+                    selected = np.sort(rng.choice(len(dense_xyz), max_points, replace=False))
+                    dense_xyz = dense_xyz[selected]
+                    dense_rgb = dense_rgb[selected]
+                xyz, rgb = dense_xyz, dense_rgb
+                logger.info("Using {} dense COLMAP points for Gaussian initialization", len(xyz))
+        except Exception:
+            logger.exception("Dense point-cloud initialization failed; falling back to sparse COLMAP points")
+
+    if len(xyz) < 32:
+        valid_points = [
+            point
+            for point in points.values()
+            if len(point.image_ids) >= 2
+            and np.isfinite(point.xyz).all()
+            and np.isfinite(point.error)
+        ]
+        valid_points.sort(
+            key=lambda point: (-len(point.image_ids), float(point.error))
         )
-
-    xyz = np.asarray([point.xyz for point in valid_points], dtype=np.float32)
-    rgb = np.asarray([point.rgb for point in valid_points], dtype=np.float32) / 255.0
+        if len(valid_points) > max_points:
+            valid_points = valid_points[:max_points]
+        if len(valid_points) < 32:
+            raise RuntimeError(
+                f"COLMAP produced only {len(valid_points)} usable 3D points; "
+                "at least 32 are required for Gaussian initialization."
+            )
+        xyz = np.asarray([point.xyz for point in valid_points], dtype=np.float32)
+        rgb = np.asarray([point.rgb for point in valid_points], dtype=np.float32) / 255.0
 
     distances, _ = cKDTree(xyz).query(xyz, k=min(4, len(xyz)))
     if distances.ndim == 1:
@@ -349,6 +375,7 @@ def train_gaussian_splats(
     model_dir: Path,
     image_dir: Path,
     output_path: Path,
+    dense_point_cloud_path: Path | None = None,
 ) -> dict:
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is required for Gaussian Splatting training.")
@@ -362,8 +389,8 @@ def train_gaussian_splats(
 
     max_points = int(os.getenv("GSPLAT_MAX_INITIAL_GAUSSIANS", "50000"))
     max_gaussians = int(os.getenv("GSPLAT_MAX_GAUSSIANS", "120000"))
-    max_steps = int(os.getenv("GSPLAT_MAX_STEPS", "7000"))
-    max_image_size = int(os.getenv("GSPLAT_MAX_IMAGE_SIZE", "896"))
+    max_steps = int(os.getenv("GSPLAT_MAX_STEPS", "12000"))
+    max_image_size = int(os.getenv("GSPLAT_MAX_IMAGE_SIZE", "1280"))
     max_sh_degree = int(os.getenv("GSPLAT_MAX_SH_DEGREE", "3"))
     sh_degree_interval = int(os.getenv("GSPLAT_SH_DEGREE_INTERVAL", "1000"))
     if max_steps < 1:
@@ -379,6 +406,7 @@ def train_gaussian_splats(
         points,
         max_points=max_points,
         device=device,
+        dense_point_cloud_path=dense_point_cloud_path,
     )
 
     training_views = []

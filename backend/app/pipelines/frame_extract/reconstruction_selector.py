@@ -1,3 +1,4 @@
+import os
 import shutil
 import time
 from pathlib import Path
@@ -42,6 +43,8 @@ def select_reconstruction_frames(
     frame_step = max(int(round(source_fps / target_fps)), 1)
     sampled_paths = image_paths[::frame_step][:max_frames]
     selected_paths = []
+    previous_thumbnail = None
+    diversity_threshold = float(os.getenv("RECON_FRAME_DIVERSITY_THRESHOLD", "7.0"))
 
     for index, image_path in enumerate(sampled_paths, start=1):
         frame = cv2.imread(str(image_path), cv2.IMREAD_GRAYSCALE)
@@ -50,12 +53,21 @@ def select_reconstruction_frames(
 
         sharpness = cv2.Laplacian(frame, cv2.CV_64F).var()
         if sharpness >= blur_threshold:
-            selected_paths.append(image_path)
+            thumbnail = cv2.resize(frame, (32, 32), interpolation=cv2.INTER_AREA)
+            thumbnail = cv2.equalizeHist(thumbnail)
+            if previous_thumbnail is None:
+                selected_paths.append(image_path)
+                previous_thumbnail = thumbnail
+            else:
+                difference = float(cv2.absdiff(thumbnail, previous_thumbnail).mean())
+                if difference >= diversity_threshold:
+                    selected_paths.append(image_path)
+                    previous_thumbnail = thumbnail
 
         if index % 100 == 0:
             logger.info("Checked sharpness for {}/{} frames", index, len(sampled_paths))
 
-    minimum_sharp_frames = max(20, int(len(sampled_paths) * 0.7))
+    minimum_sharp_frames = max(20, int(len(sampled_paths) * 0.35))
     if len(selected_paths) < minimum_sharp_frames:
         logger.warning(
             "Only {} of {} sampled frames passed blur filtering; "
