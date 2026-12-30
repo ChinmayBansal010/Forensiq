@@ -93,6 +93,7 @@ function selectSpatialPreviewIndices(
     (range) => Math.max(range, minimumRange) / Math.sqrt(targetCount),
   );
   const opacity = source.getAttribute("opacity");
+  const color = source.getAttribute("color");
   let selected: number[] = [];
 
   for (let attempt = 0; attempt < 32; attempt += 1) {
@@ -102,7 +103,11 @@ function selectSpatialPreviewIndices(
       const cellY = Math.floor((position.getY(index) - lower[1]) / voxelSizes[1]);
       const cellZ = Math.floor((position.getZ(index) - lower[2]) / voxelSizes[2]);
       const key = `${cellX},${cellY},${cellZ}`;
-      const score = opacity ? opacity.getX(index) : 0;
+      const score = opacity
+        ? opacity.getX(index)
+        : color && color.itemSize >= 4
+          ? color.getW(index)
+          : 0;
       const previous = cells.get(key);
       if (!previous || score > previous.score) {
         cells.set(key, { index, score });

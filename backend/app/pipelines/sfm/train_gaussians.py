@@ -251,7 +251,7 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
     opacity_values = 1.0 / (1.0 + np.exp(-np.clip(opacities, -30.0, 30.0)))
     scene_extent = max(float(np.linalg.norm(np.ptp(means, axis=0))), 1e-6)
     max_scale = scene_extent * float(os.getenv("GSPLAT_EXPORT_MAX_SCALE_RATIO", "0.08"))
-    max_anisotropy = float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "100.0"))
+    max_anisotropy = float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "1000.0"))
     min_opacity = float(os.getenv("GSPLAT_EXPORT_MIN_OPACITY", "0.002"))
 
     finite = (
@@ -265,14 +265,20 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
     smallest_scale = linear_scales.min(axis=1).clip(min=1e-8)
     anisotropy = largest_scale / smallest_scale
 
-    keep = (
-        finite
-        & (opacity_values >= min_opacity)
-        & (largest_scale <= max_scale)
-        & (anisotropy <= max_anisotropy)
-    )
+    keep_finite = finite
+    keep_opacity = opacity_values >= min_opacity
+    keep_scale = largest_scale <= max_scale
+    keep_anisotropy = anisotropy <= max_anisotropy
+    keep = keep_finite & keep_opacity & keep_scale & keep_anisotropy
 
     original_count = len(means)
+    logger.info(
+        "Gaussian export filter removals: non-finite={}, low-opacity={}, oversized={}, excessive-anisotropy={}",
+        int((~keep_finite).sum()),
+        int((keep_finite & ~keep_opacity).sum()),
+        int((keep_finite & keep_opacity & ~keep_scale).sum()),
+        int((keep_finite & keep_opacity & keep_scale & ~keep_anisotropy).sum()),
+    )
     means = means[keep]
     scales = scales[keep]
     quats = quats[keep]

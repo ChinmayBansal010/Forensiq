@@ -352,8 +352,12 @@ def run_colmap_dense_mvs(
     colmap = _resolve_colmap_executable()
     output_dir.mkdir(parents=True, exist_ok=True)
     dense_dir = output_dir / "dense"
-    dense_dir.mkdir(parents=True, exist_ok=True)
     sparse_subset_dir = output_dir / "dense_sparse"
+    if dense_dir.exists():
+        shutil.rmtree(dense_dir)
+    if sparse_subset_dir.exists():
+        shutil.rmtree(sparse_subset_dir)
+    dense_dir.mkdir(parents=True, exist_ok=True)
     _write_dense_submodel(model_dir, selected_images, sparse_subset_dir)
 
     max_image_size = os.getenv("COLMAP_DENSE_MAX_IMAGE_SIZE", "1280")
