@@ -170,9 +170,9 @@ def run_pipeline(job_id: str, uid: str):
             scene_assets["gaussian_splats_ply"] = (
                 f"/jobs/{job_id}/results/gaussian/{gaussian_path.name}"
             )
-            scene_assets["gaussian_splats_sh_degree"] = min(
-                int(gaussian_result["max_sh_degree"]),
-                2,
+            scene_assets["gaussian_splats_sh_degree"] = max(
+                0,
+                min(int(gaussian_result["max_sh_degree"]), 3),
             )
             with open(scene_path, "w", encoding="utf-8") as file:
                 json.dump(scene, file, indent=2)
