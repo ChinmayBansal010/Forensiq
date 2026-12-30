@@ -1,5 +1,7 @@
 import os
 import shutil
+
+import numpy as np
 import subprocess
 from pathlib import Path
 
@@ -278,12 +280,8 @@ def _write_dense_submodel(model_dir: Path, selected_images, output_dir: Path) ->
         ]
         if len(tracks) >= 2:
             selected_points[point_id] = point._replace(
-                image_ids=__import__("numpy").asarray(
-                    [item[0] for item in tracks], dtype="int32"
-                ),
-                point2D_idxs=__import__("numpy").asarray(
-                    [item[1] for item in tracks], dtype="int32"
-                ),
+                image_ids=np.asarray([item[0] for item in tracks], dtype=np.int32),
+                point2D_idxs=np.asarray([item[1] for item in tracks], dtype=np.int32),
             )
 
     if len(selected_points) < 32:
@@ -297,7 +295,7 @@ def _write_dense_submodel(model_dir: Path, selected_images, output_dir: Path) ->
         image = images[selected.id]
         point_ids = image.point3D_ids.copy()
         valid_point_ids = set(selected_points)
-        point_ids[~__import__("numpy").isin(point_ids, list(valid_point_ids))] = -1
+        point_ids[~np.isin(point_ids, list(valid_point_ids))] = -1
         selected_image_records[image.id] = image._replace(point3D_ids=point_ids)
 
     camera_ids = {image.camera_id for image in selected_image_records.values()}
