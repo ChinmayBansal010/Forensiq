@@ -443,6 +443,11 @@ const GaussianSplatLayer = ({
           fullGeometry = null;
         }
         if (!disposed) {
+          onMetrics({
+            gaussianCount:
+              previewSplat?.splatGeometry.getAttribute("position")?.count ?? 0,
+            loadTimeMs: Math.round(performance.now() - loadStartedAt),
+          });
           console.error("Failed to load Gaussian Splat scene:", error);
           onLoadError(error, previewSplat !== null);
         }
@@ -935,7 +940,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
               ? metrics.gaussianCount.toLocaleString("en-IN")
               : "--"}
           </span>
-          <span className="text-slate-400">Full load</span>
+          <span className="text-slate-400">Load time</span>
           <span className="text-right font-mono tabular-nums">
             {metrics.loadTimeMs === null
               ? "Loading"
