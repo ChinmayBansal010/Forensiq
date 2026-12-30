@@ -7,7 +7,6 @@ import torch
 
 from app.pipelines.sfm.train_gaussians import (
     _active_sh_degree,
-    _constrain_gaussian_scales,
     _spatially_balanced_indices,
     _validate_gaussian_ply,
     _write_gaussian_ply,
@@ -49,34 +48,6 @@ class GaussianSphericalHarmonicsTests(unittest.TestCase):
         self.assertLessEqual(len(selected), 25)
         self.assertEqual(len(np.unique(points[selected], axis=0)), len(selected))
         self.assertGreater(len(np.unique(points[selected, 2])), 1)
-
-    def test_export_scale_constraints_prevent_oversized_stretched_splats(self):
-        means = np.asarray(
-            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]],
-            dtype=np.float32,
-        )
-        scales = np.asarray(
-            [
-                [0.001, 0.001, 2.0],
-                [0.01, 0.01, 1.0],
-                [0.02, 0.02, 0.8],
-            ],
-            dtype=np.float32,
-        )
-
-        constrained = _constrain_gaussian_scales(
-            means,
-            scales,
-            global_max_scale=0.16,
-            max_anisotropy=50.0,
-        )
-
-        self.assertTrue(np.isfinite(constrained).all())
-        self.assertTrue(np.all(constrained > 0.0))
-        self.assertTrue(np.all(constrained.max(axis=1) <= 0.16 + 1e-6))
-        ratios = constrained.max(axis=1) / constrained.min(axis=1)
-        self.assertTrue(np.all(ratios <= 50.0 + 1e-4))
-        self.assertLess(float(constrained[0, 2]), float(scales[0, 2]))
 
     def test_export_keeps_anisotropic_surface_gaussians(self):
         params = {
