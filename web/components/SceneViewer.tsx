@@ -135,9 +135,9 @@ const GaussianSplatLayer = ({
           progressiveLoad: false,
           splatAlphaRemovalThreshold: 1,
         });
-        activeViewer.setActiveSphericalHarmonicsDegrees(shDegree);
 
         if (disposed || !activeViewer.splatMesh) return;
+        activeViewer.setActiveSphericalHarmonicsDegrees(shDegree);
 
         activeViewer.updateMatrixWorld(true);
         const bounds = activeViewer.splatMesh.computeBoundingBox(true);
