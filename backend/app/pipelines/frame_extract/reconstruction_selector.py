@@ -124,6 +124,71 @@ def select_reconstruction_frames(
             item[1] for item in sorted(chosen, key=lambda item: item[0])
         ]
 
+    record_by_index = {record[0]: record for record in records}
+    selected_paths_set = set(selected_paths)
+    selected_indices = {
+        index
+        for index, record in record_by_index.items()
+        if record[1] in selected_paths_set
+    }
+
+    first_index = min(record_by_index)
+    last_index = max(record_by_index)
+    selected_indices.update((first_index, last_index))
+
+    coverage_added = 0
+    cursor = first_index
+    while cursor < last_index:
+        following = min(
+            (index for index in selected_indices if index > cursor),
+            default=last_index,
+        )
+        if following - cursor <= max_skip_frames:
+            cursor = following
+            continue
+
+        coverage_candidates = [
+            record_by_index[index]
+            for index in range(cursor + 1, min(last_index, cursor + max_skip_frames) + 1)
+            if index in record_by_index
+        ]
+        if not coverage_candidates:
+            next_record = next(
+                (record for record in records if record[0] > cursor),
+                None,
+            )
+            if next_record is None:
+                break
+            selected_indices.add(next_record[0])
+            cursor = next_record[0]
+            coverage_added += 1
+            continue
+
+        best_coverage_record = max(
+            coverage_candidates,
+            key=lambda record: record[2],
+        )
+        selected_indices.add(best_coverage_record[0])
+        cursor = best_coverage_record[0]
+        coverage_added += 1
+
+    selected_paths = [
+        record_by_index[index][1]
+        for index in sorted(selected_indices)
+    ]
+    below_relaxed_threshold = sum(
+        record_by_index[index][2] < blur_threshold * 0.35
+        for index in selected_indices
+    )
+    logger.info(
+        "Temporal coverage enforced across frame indices {}-{}: added {} frames, "
+        "including {} below the relaxed sharpness threshold",
+        first_index,
+        last_index,
+        coverage_added,
+        below_relaxed_threshold,
+    )
+
     if len(selected_paths) < 20:
         raise RuntimeError(
             f"Too few usable reconstruction frames after selection: {len(selected_paths)}"
