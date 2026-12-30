@@ -103,6 +103,7 @@ const GaussianSplatLayer = ({
     let assetObjectUrl: string | null = null;
     const activeViewer = new DropInViewer({
       gpuAcceleratedSort: false,
+      sphericalHarmonicsDegree: 2,
       sharedMemoryForWorkers: false,
       integerBasedSort: true,
       enableSIMDInSort: true,
@@ -129,6 +130,7 @@ const GaussianSplatLayer = ({
           progressiveLoad: false,
           splatAlphaRemovalThreshold: 1,
         });
+        activeViewer.setActiveSphericalHarmonicsDegrees(2);
 
         if (disposed || !activeViewer.splatMesh) return;
 
