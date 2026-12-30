@@ -124,8 +124,11 @@ const GaussianSplatLayer = ({
         if (disposed) return;
         assetObjectUrl = URL.createObjectURL(blob);
 
+        const sceneFormat = url.toLowerCase().split(/[?#]/, 1)[0].endsWith(".ply")
+          ? SceneFormat.Ply
+          : SceneFormat.KSplat;
         await activeViewer.addSplatScene(assetObjectUrl, {
-          format: SceneFormat.KSplat,
+          format: sceneFormat,
           showLoadingUI: false,
           progressiveLoad: false,
           splatAlphaRemovalThreshold: 1,
