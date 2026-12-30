@@ -125,12 +125,18 @@ def _spatially_balanced_indices(points, scores, max_count):
         return np.arange(len(points), dtype=np.int64)
 
     lower = np.nanmin(points, axis=0)
-    scene_extent = max(float(np.linalg.norm(np.nanmax(points, axis=0) - lower)), 1e-6)
-    voxel_size = scene_extent / max(float(np.sqrt(max_count)), 1.0)
+    axis_extent = np.ptp(points, axis=0).astype(np.float64)
+    scene_extent = max(float(np.linalg.norm(axis_extent)), 1e-6)
+    active_dimensions = max(
+        1,
+        int(np.count_nonzero(axis_extent > scene_extent * 1e-5)),
+    )
+    axis_extent = np.maximum(axis_extent, scene_extent * 1e-5)
+    voxel_sizes = axis_extent / max(float(np.sqrt(max_count)), 1.0)
     selected = np.arange(len(points), dtype=np.int64)
 
     for _ in range(32):
-        cells = np.floor((points - lower) / voxel_size).astype(np.int64)
+        cells = np.floor((points - lower) / voxel_sizes).astype(np.int64)
         order = np.lexsort((-scores, cells[:, 2], cells[:, 1], cells[:, 0]))
         ordered_cells = cells[order]
         first_in_cell = np.ones(len(order), dtype=bool)
@@ -141,7 +147,11 @@ def _spatially_balanced_indices(points, scores, max_count):
         selected = order[first_in_cell]
         if len(selected) <= max_count:
             return selected
-        voxel_size *= max(1.05, float(np.sqrt(len(selected) / max_count)) * 1.05)
+        adjustment = max(
+            1.05,
+            float((len(selected) / max_count) ** (1.0 / active_dimensions)) * 1.02,
+        )
+        voxel_sizes *= adjustment
 
     return selected[
         np.argsort(scores[selected], kind="stable")[-max_count:]
