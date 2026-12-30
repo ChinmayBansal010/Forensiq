@@ -214,7 +214,6 @@ npm run dev
 
 ---
 
-
 ### API security configuration
 
 The backend now requires Firebase ID tokens for job upload, retry, deletion, result, depth, asset, and assistant requests. Job access is checked against the authenticated user's UID. Files are served through the authenticated API; the local jobs directory is not exposed as a public static path.
