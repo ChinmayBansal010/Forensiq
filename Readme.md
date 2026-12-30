@@ -251,6 +251,70 @@ The in-memory API rate limiter is per backend process. It provides a basic per-u
 
 The project repository does not identify a registered business entity, registered address, legal jurisdiction, statutory grievance officer, or fixed response time. Confirm those details with the operator before treating the notices as final legal terms for a commercial deployment. The current application has no checkout, subscription, refund, or cancellation workflow.
 
+### Gaussian Spherical Harmonics
+
+The Gaussian trainer initializes spherical-harmonic (SH) color coefficients and progressively activates degrees 0 through 3. By default, it activates the next degree every 1,000 training iterations and exports the complete degree-three model as `point_cloud.ply`.
+
+Backend environment options:
+
+```env
+GSPLAT_MAX_SH_DEGREE=3
+GSPLAT_SH_DEGREE_INTERVAL=1000
+GSPLAT_MAX_STEPS=7000
+```
+
+The current `@mkkellogg/gaussian-splats-3d` viewer supports SH rendering up to degree 2. The conversion step therefore writes a degree-two `point_cloud.ksplat` for interactive viewing, while retaining the full degree-three PLY as `gaussian_splats_ply` in the scene assets.
+
+#### Local SH tests
+
+From the repository root:
+
+```bash
+cd backend
+python -m unittest app.pipelines.sfm.test_train_gaussians_sh -v
+```
+
+To run a short GPU training smoke test against a job that already has a successful COLMAP reconstruction:
+
+```bash
+cd backend
+source .venv/bin/activate
+read -r -p "ForensiQ job ID: " JOB_ID
+export FORENSIQ_TEST_JOB_ID="$JOB_ID"
+export GSPLAT_MAX_SH_DEGREE=3
+export GSPLAT_SH_DEGREE_INTERVAL=10
+export GSPLAT_MAX_STEPS=40
+export GSPLAT_MAX_INITIAL_GAUSSIANS=15000
+export GSPLAT_MAX_GAUSSIANS=30000
+
+python - <<'PY'
+import os
+from app.core.config import DATA_ROOT
+from app.pipelines.sfm.train_gaussians import train_gaussian_splats
+from app.utils.best_model_selector import select_best_model
+
+job_dir = DATA_ROOT / "jobs" / os.environ["FORENSIQ_TEST_JOB_ID"]
+sparse_dir = job_dir / "recon" / "sparse"
+image_dir = job_dir / "recon" / "colmap_images"
+
+if not sparse_dir.is_dir():
+    raise SystemExit(f"COLMAP sparse directory not found: {sparse_dir}")
+if not image_dir.is_dir():
+    raise SystemExit(f"COLMAP image directory not found: {image_dir}")
+
+model_dir = select_best_model(sparse_dir)
+output_path = job_dir / "results" / "gaussian" / "sh_test.ply"
+result = train_gaussian_splats(model_dir, image_dir, output_path)
+print(result)
+PY
+
+node ../web/scripts/create-ksplat.mjs \
+  "../data/jobs/$JOB_ID/results/gaussian/sh_test.ply" \
+  "../data/jobs/$JOB_ID/results/gaussian/sh_test.ksplat" 0 1 2
+```
+
+The smoke test should log SH activation at degrees 0, 1, 2 and 3 (steps 0, 10, 20 and 30), then report a validated 62-property PLY. Forty iterations are only a pipeline check, not a quality setting. For normal training, use the default 7,000 steps and 1,000-step degree interval.
+
 ## 🧩 Future Enhancements
 
 - Multi-camera scene fusion
