@@ -25,7 +25,8 @@ export interface ScenePoint {
 
 export interface SceneAssets {
   dense_pointcloud?: string;   // URL to GLB
-  gaussian_splats?: string;    // URL to trained 3D Gaussian Splatting PLY
+  gaussian_splats?: string;    // URL to viewer-ready KSPLAT or compatible PLY
+  gaussian_splats_ply?: string; // Full degree-three Gaussian PLY export
   // future-proofing:
   // depth_maps?: string;
 }
