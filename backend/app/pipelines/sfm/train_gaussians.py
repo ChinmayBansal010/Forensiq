@@ -465,8 +465,8 @@ def train_gaussian_splats(
                     device=device,
                 )
             ),
-            "sh0": torch.nn.Parameter(initial_sh[:, :1, :]),
-            "shN": torch.nn.Parameter(initial_sh[:, 1:, :]),
+            "sh0": torch.nn.Parameter(initial_sh[:, :1, :].contiguous()),
+            "shN": torch.nn.Parameter(initial_sh[:, 1:, :].contiguous()),
         }
     )
 
