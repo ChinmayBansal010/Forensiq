@@ -543,7 +543,7 @@ def train_gaussian_splats(
     growth_stop_ratio = float(os.getenv("GSPLAT_GROWTH_STOP_RATIO", "0.98"))
     max_steps = int(os.getenv("GSPLAT_MAX_STEPS", "12000"))
     max_image_size = int(os.getenv("GSPLAT_MAX_IMAGE_SIZE", "1280"))
-    max_sh_degree = int(os.getenv("GSPLAT_MAX_SH_DEGREE", "2"))
+    max_sh_degree = int(os.getenv("GSPLAT_MAX_SH_DEGREE", "3"))
     sh_degree_interval = int(os.getenv("GSPLAT_SH_DEGREE_INTERVAL", "1000"))
     validation_interval = max(100, int(os.getenv("GSPLAT_VALIDATION_INTERVAL", "1000")))
     if max_steps < 1:
