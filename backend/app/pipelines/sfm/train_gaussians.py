@@ -512,7 +512,9 @@ def _geometric_regularization_losses(
         reduction="none",
     )
     valid_float = valid.to(dtype=depth_values.dtype)
-    depth_loss = (depth_values * valid_float).sum() / valid_float.sum().clamp_min(1.0)
+    valid_count = valid_float.sum()
+    depth_loss = (depth_values * valid_float).sum() / valid_count.clamp_min(1.0)
+    depth_loss = torch.where(valid_count >= 64, depth_loss, zero)
 
     predicted_normals = _depth_to_normals(rendered_depth, intrinsics)
     safe_target_depth = torch.where(
@@ -535,10 +537,12 @@ def _geometric_regularization_losses(
     ).abs().clamp(0.0, 1.0)
     normal_mask = normal_valid.to(dtype=normal_alignment.dtype)
     normal_values = 1.0 - normal_alignment
+    normal_count = normal_mask.sum()
     normal_loss = (
         (normal_values * normal_mask).sum()
-        / normal_mask.sum().clamp_min(1.0)
+        / normal_count.clamp_min(1.0)
     )
+    normal_loss = torch.where(normal_count >= 64, normal_loss, zero)
     return depth_loss, normal_loss
 
 
