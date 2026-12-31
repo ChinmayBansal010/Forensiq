@@ -106,7 +106,7 @@ class GaussianSphericalHarmonicsTests(unittest.TestCase):
             exported_count = _write_gaussian_ply(output_path, params, 10)
             self.assertEqual(exported_count, 2)
 
-    def test_export_removes_oversized_needle_and_faint_splats(self):
+    def test_export_removes_oversized_and_faint_splats_but_keeps_anisotropic_detail(self):
         means = torch.tensor(
             [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0],
              [2.0, 0.0, 0.0], [3.0, 0.0, 0.0]],
@@ -148,8 +148,8 @@ class GaussianSphericalHarmonicsTests(unittest.TestCase):
             output_path = Path(directory) / "filtered.ply"
             exported_count = _write_gaussian_ply(output_path, params, 10)
 
-        self.assertEqual(exported_count, 1)
-        self.assertEqual(_validate_gaussian_ply(output_path, 1, 3), 1)
+        self.assertEqual(exported_count, 2)
+        self.assertEqual(_validate_gaussian_ply(output_path, 2, 3), 2)
 
     def test_export_preserves_all_degree_three_coefficients(self):
         gaussian_count = 2
