@@ -89,7 +89,7 @@ export default function FlyControls({
 
     const forward = new THREE.Vector3();
     camera.getWorldDirection(forward);
-    const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
     const movement = new THREE.Vector3();
     if (pressed.has("w")) movement.add(forward);
     if (pressed.has("s")) movement.sub(forward);
