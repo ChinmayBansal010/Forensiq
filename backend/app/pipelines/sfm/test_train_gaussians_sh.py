@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import torch
@@ -89,7 +90,7 @@ class GaussianSphericalHarmonicsTests(unittest.TestCase):
                 torch.tensor([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
             ),
             "scales": torch.nn.Parameter(
-                torch.log(torch.tensor([[0.001, 0.001, 0.04], [0.01, 0.01, 0.01]]))
+                torch.log(torch.tensor([[0.001, 0.001, 0.015], [0.01, 0.01, 0.01]]))
             ),
             "quats": torch.nn.Parameter(
                 torch.tensor([[1.0, 0.0, 0.0, 0.0]]).repeat(2, 1)
@@ -104,6 +105,51 @@ class GaussianSphericalHarmonicsTests(unittest.TestCase):
             output_path = Path(directory) / "surface.ply"
             exported_count = _write_gaussian_ply(output_path, params, 10)
             self.assertEqual(exported_count, 2)
+
+    def test_export_removes_oversized_needle_and_faint_splats(self):
+        means = torch.tensor(
+            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0],
+             [2.0, 0.0, 0.0], [3.0, 0.0, 0.0]],
+            dtype=torch.float32,
+        )
+        scales = torch.log(
+            torch.tensor(
+                [[0.01, 0.01, 0.01],
+                 [0.1, 0.1, 0.1],
+                 [0.0001, 0.0001, 0.02],
+                 [0.01, 0.01, 0.01]],
+                dtype=torch.float32,
+            )
+        )
+        opacity_logits = torch.tensor(
+            [np.log(0.8 / 0.2), np.log(0.8 / 0.2),
+             np.log(0.8 / 0.2), np.log(0.002 / 0.998)],
+            dtype=torch.float32,
+        )
+        params = {
+            "means": torch.nn.Parameter(means),
+            "scales": torch.nn.Parameter(scales),
+            "quats": torch.nn.Parameter(
+                torch.tensor([[1.0, 0.0, 0.0, 0.0]]).repeat(4, 1)
+            ),
+            "opacities": torch.nn.Parameter(opacity_logits),
+            "sh0": torch.nn.Parameter(torch.zeros((4, 1, 3))),
+            "shN": torch.nn.Parameter(torch.zeros((4, 15, 3))),
+        }
+
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            "os.environ",
+            {
+                "GSPLAT_EXPORT_MAX_SCALE_RATIO": "0.08",
+                "GSPLAT_EXPORT_MAX_ANISOTROPY": "1000.0",
+                "GSPLAT_EXPORT_MIN_OPACITY": "0.002",
+            },
+        ):
+            output_path = Path(directory) / "filtered.ply"
+            exported_count = _write_gaussian_ply(output_path, params, 10)
+
+        self.assertEqual(exported_count, 1)
+        self.assertEqual(_validate_gaussian_ply(output_path, 1, 3), 1)
 
     def test_export_preserves_all_degree_three_coefficients(self):
         gaussian_count = 2
