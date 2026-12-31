@@ -8,6 +8,7 @@ import { KSPLATLoader } from "three/addons/loaders/KSPLATLoader.js";
 import { GaussianSplat } from "three/addons/objects/GaussianSplat.js";
 import * as THREE from "three";
 import * as THREE_WEBGPU from "three/webgpu";
+import * as GaussianSplats3D from "@mkkellogg/gaussian-splats-3d";
 import { SceneData, Trajectory } from "../types";
 import { CameraFrustums } from "./CameraFrustums";
 import { fetchAuthenticatedBlob } from "../services/api";
@@ -597,6 +598,145 @@ const GaussianSplatLayer = ({
   );
 };
 
+
+const TwoDGSSplatViewer = ({ url }: { url: string }) => {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let viewer: GaussianSplats3D.Viewer | null = null;
+    let objectUrl: string | null = null;
+
+    const loadViewer = async () => {
+      try {
+        const blob = await fetchAuthenticatedBlob(url);
+        if (cancelled || !mountRef.current) return;
+
+        objectUrl = URL.createObjectURL(blob);
+        viewer = new GaussianSplats3D.Viewer({
+          rootElement: mountRef.current,
+          useBuiltInControls: true,
+          gpuAcceleratedSort: true,
+          halfPrecisionCovariancesOnGPU: true,
+          sharedMemoryForWorkers: false,
+          splatRenderMode: GaussianSplats3D.SplatRenderMode.TwoD,
+          sphericalHarmonicsDegree: 2,
+        });
+
+        await viewer.addSplatScene(objectUrl, {
+          format: GaussianSplats3D.SceneFormat.Ply,
+          showLoadingUI: true,
+        });
+
+        if (cancelled) {
+          await viewer.dispose();
+          viewer = null;
+          return;
+        }
+        viewer.start();
+      } catch (loadError) {
+        if (!cancelled) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Unable to load the 2DGS surfel model.",
+          );
+        }
+      }
+    };
+
+    setError(null);
+    void loadViewer();
+
+    return () => {
+      cancelled = true;
+      if (viewer) {
+        void viewer.dispose();
+        viewer = null;
+      }
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url]);
+
+  return (
+    <div className="absolute inset-0 bg-[#111827]">
+      <div ref={mountRef} className="h-full w-full" />
+      {error && (
+        <div className="absolute bottom-4 left-4 z-10 max-w-xl rounded-lg border border-amber-500/40 bg-slate-950/95 px-3 py-2 text-xs text-amber-200">
+          2DGS viewer failed: {error}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const TwoDGSMeshLayer = ({ url }: { url: string }) => {
+  const [geometry, setGeometry] = useState<THREE.BufferGeometry | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let loadedGeometry: THREE.BufferGeometry | null = null;
+
+    const loadMesh = async () => {
+      try {
+        const blob = await fetchAuthenticatedBlob(url);
+        const buffer = await blob.arrayBuffer();
+        const parsed = new PLYLoader().parse(buffer);
+        if (!parsed.getAttribute("normal")) parsed.computeVertexNormals();
+        parsed.computeBoundingBox();
+        parsed.computeBoundingSphere();
+        loadedGeometry = parsed;
+
+        if (active) {
+          setGeometry(parsed);
+          setError(null);
+        } else {
+          parsed.dispose();
+        }
+      } catch (loadError) {
+        if (active) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Unable to load the 2DGS mesh.",
+          );
+        }
+      }
+    };
+
+    setGeometry(null);
+    void loadMesh();
+
+    return () => {
+      active = false;
+      loadedGeometry?.dispose();
+    };
+  }, [url]);
+
+  if (error) {
+    return (
+      <div className="absolute bottom-4 left-4 z-20 max-w-xl rounded-lg border border-amber-500/40 bg-slate-950/95 px-3 py-2 text-xs text-amber-200">
+        2DGS mesh failed: {error}
+      </div>
+    );
+  }
+  if (!geometry) return null;
+
+  return (
+    <mesh geometry={geometry} scale={[1, -1, -1]}>
+      <meshStandardMaterial
+        color="#b9c3cf"
+        roughness={0.88}
+        metalness={0}
+        side={THREE.DoubleSide}
+        vertexColors={geometry.hasAttribute("color")}
+      />
+    </mesh>
+  );
+};
+
 const Trajectories = ({
   trajectories,
   currentFrame,
@@ -771,7 +911,7 @@ interface SceneViewerProps {
   onDepthClick: () => void;
 }
 
-type SceneViewMode = "gaussian" | "colmap";
+type SceneViewMode = "gaussian" | "colmap" | "twodgs" | "twodgs-mesh";
 
 const SceneViewer: React.FC<SceneViewerProps> = ({
   sceneData,
@@ -791,6 +931,8 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
     Math.max(0, sceneData.assets?.gaussian_splats_sh_degree ?? 2),
   );
   const densePointCloudUrl = sceneData.assets?.dense_pointcloud;
+  const twodgsSurfelsUrl = sceneData.assets?.twodgs_surfels;
+  const twodgsMeshUrl = sceneData.assets?.twodgs_mesh;
 
   const [deviceDpr, setDeviceDpr] = useState(1);
   const [performanceFactor, setPerformanceFactor] = useState(1);
@@ -890,6 +1032,36 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
             }
           >
             Gaussian splats
+          </button>
+        )}
+        {twodgsSurfelsUrl && (
+          <button
+            type="button"
+            onClick={() => setViewMode("twodgs")}
+            aria-pressed={viewMode === "twodgs"}
+            className={
+              "rounded-lg px-3 py-2 text-xs font-semibold transition-colors " +
+              (viewMode === "twodgs"
+                ? "bg-blue-600 text-white"
+                : "text-slate-300 hover:bg-slate-800")
+            }
+          >
+            2DGS surfels
+          </button>
+        )}
+        {twodgsMeshUrl && (
+          <button
+            type="button"
+            onClick={() => setViewMode("twodgs-mesh")}
+            aria-pressed={viewMode === "twodgs-mesh"}
+            className={
+              "rounded-lg px-3 py-2 text-xs font-semibold transition-colors " +
+              (viewMode === "twodgs-mesh"
+                ? "bg-blue-600 text-white"
+                : "text-slate-300 hover:bg-slate-800")
+            }
+          >
+            2DGS mesh
           </button>
         )}
         {hasColmapView && (
@@ -1054,6 +1226,9 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
         </div>
       </div>
 
+      {viewMode === "twodgs" && twodgsSurfelsUrl ? (
+        <TwoDGSSplatViewer url={twodgsSurfelsUrl} />
+      ) : (
       <Canvas
         dpr={renderDpr}
         gl={async (defaults) => {
@@ -1102,7 +1277,9 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
 
         <ambientLight intensity={0.4} />
 
-        {viewMode === "gaussian" && gaussianUrl ? (
+        {viewMode === "twodgs-mesh" && twodgsMeshUrl ? (
+          <TwoDGSMeshLayer url={twodgsMeshUrl} />
+        ) : viewMode === "gaussian" && gaussianUrl ? (
           <GaussianSplatLayer
             key={gaussianUrl}
             url={gaussianUrl}
@@ -1142,6 +1319,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
 
         {showAxes && <axesHelper args={[1]} />}
       </Canvas>
+      )}
     </div>
   );
 };
