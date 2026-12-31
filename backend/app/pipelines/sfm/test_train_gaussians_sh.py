@@ -7,6 +7,7 @@ import torch
 
 from app.pipelines.sfm.train_gaussians import (
     _active_sh_degree,
+    _scale_intrinsics_to_image,
     _srgb_to_linear,
     _spatially_balanced_indices,
     _validate_gaussian_ply,
@@ -15,6 +16,28 @@ from app.pipelines.sfm.train_gaussians import (
 
 
 class GaussianSphericalHarmonicsTests(unittest.TestCase):
+    def test_camera_intrinsics_scale_to_training_image_dimensions(self):
+        intrinsics = np.asarray(
+            [[1000.0, 0.0, 1352.0], [0.0, 1000.0, 760.0], [0.0, 0.0, 1.0]],
+            dtype=np.float32,
+        )
+        scaled = _scale_intrinsics_to_image(
+            intrinsics,
+            camera_width=2704,
+            camera_height=1520,
+            image_width=1352,
+            image_height=760,
+        )
+        expected = np.asarray(
+            [[500.0, 0.0, 676.0], [0.0, 500.0, 380.0], [0.0, 0.0, 1.0]],
+            dtype=np.float32,
+        )
+        np.testing.assert_allclose(scaled, expected)
+        np.testing.assert_allclose(
+            intrinsics,
+            [[1000.0, 0.0, 1352.0], [0.0, 1000.0, 760.0], [0.0, 0.0, 1.0]],
+        )
+
     def test_srgb_to_linear_conversion(self):
         srgb = np.asarray([0.0, 0.04045, 0.5, 1.0], dtype=np.float32)
         linear = _srgb_to_linear(srgb)
