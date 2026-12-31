@@ -7,6 +7,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from scipy.spatial import cKDTree
+from scipy.spatial.transform import Rotation
 from gsplat import rasterization
 from gsplat.strategy import DefaultStrategy
 
@@ -195,6 +196,87 @@ def _spatially_balanced_indices(points, scores, max_count):
     ]
 
 
+def _pca_surface_initialization(points: np.ndarray, neighbor_count: int = 16):
+    points = np.asarray(points, dtype=np.float32)
+    if points.ndim != 2 or points.shape[1] != 3 or len(points) < 3:
+        raise ValueError("PCA initialization expects at least three Nx3 points.")
+    if not np.isfinite(points).all():
+        raise ValueError("PCA initialization points must be finite.")
+
+    neighbor_count = min(max(3, int(neighbor_count)), len(points))
+    distances, neighbor_indices = cKDTree(points).query(points, k=neighbor_count)
+    neighbors = points[neighbor_indices]
+    centered = neighbors - neighbors.mean(axis=1, keepdims=True)
+    covariance = np.einsum("nki,nkj->nij", centered, centered) / float(
+        max(neighbor_count - 1, 1)
+    )
+    eigenvalues, eigenvectors = np.linalg.eigh(covariance)
+    eigenvalues = np.maximum(eigenvalues, 0.0)
+
+    spacing_candidates = distances[:, 1:min(4, neighbor_count)]
+    spacing_valid = np.isfinite(spacing_candidates) & (spacing_candidates > 1e-7)
+    spacing_count = spacing_valid.sum(axis=1)
+    spacing = np.divide(
+        np.where(spacing_valid, spacing_candidates, 0.0).sum(axis=1),
+        np.maximum(spacing_count, 1),
+    )
+    global_spacing_values = spacing[spacing_count > 0]
+    scene_extent = max(float(np.linalg.norm(np.ptp(points, axis=0))), 1e-6)
+    fallback_spacing = (
+        float(np.median(global_spacing_values))
+        if len(global_spacing_values)
+        else scene_extent * 1e-4
+    )
+    spacing = np.where(spacing_count > 0, spacing, max(fallback_spacing, 1e-6))
+
+    tangent_major = np.maximum(
+        0.5 * np.sqrt(eigenvalues[:, 2]),
+        spacing * 0.35,
+    )
+    tangent_minor = np.maximum(
+        0.5 * np.sqrt(eigenvalues[:, 1]),
+        spacing * 0.35,
+    )
+    normal_scale = np.maximum(
+        0.5 * np.sqrt(eigenvalues[:, 0]),
+        spacing * 0.025,
+    )
+    normal_scale = np.minimum(
+        normal_scale,
+        np.minimum(tangent_major, tangent_minor) * 0.25,
+    )
+    linear_scales = np.stack(
+        [tangent_major, tangent_minor, normal_scale],
+        axis=1,
+    ).astype(np.float32)
+
+    normals = eigenvectors[:, :, 0]
+    tangent_major_axes = eigenvectors[:, :, 2]
+    tangent_minor_axes = np.cross(normals, tangent_major_axes)
+    tangent_minor_axes /= np.maximum(
+        np.linalg.norm(tangent_minor_axes, axis=1, keepdims=True),
+        1e-8,
+    )
+    tangent_major_axes = np.cross(tangent_minor_axes, normals)
+    tangent_major_axes /= np.maximum(
+        np.linalg.norm(tangent_major_axes, axis=1, keepdims=True),
+        1e-8,
+    )
+    rotations = np.stack(
+        [tangent_major_axes, tangent_minor_axes, normals],
+        axis=2,
+    ).astype(np.float64)
+    quaternions_xyzw = Rotation.from_matrix(rotations).as_quat()
+    quaternions = quaternions_xyzw[:, [3, 0, 1, 2]].astype(np.float32)
+    quaternions /= np.maximum(
+        np.linalg.norm(quaternions, axis=1, keepdims=True),
+        1e-8,
+    )
+    quaternions[quaternions[:, 0] < 0.0] *= -1.0
+
+    return np.log(np.maximum(linear_scales, 1e-8)).astype(np.float32), quaternions
+
+
 def _initial_gaussians(points, max_points, device, dense_point_cloud_path=None):
     xyz = np.empty((0, 3), dtype=np.float32)
     rgb = np.empty((0, 3), dtype=np.float32)
@@ -224,9 +306,14 @@ def _initial_gaussians(points, max_points, device, dense_point_cloud_path=None):
                     dense_xyz = dense_xyz[selected]
                     dense_rgb = dense_rgb[selected]
                 xyz, rgb = dense_xyz, dense_rgb
-                logger.info("Using {} dense COLMAP points for Gaussian initialization", len(xyz))
+                logger.info(
+                    "Using {} dense COLMAP points for PCA Gaussian initialization",
+                    len(xyz),
+                )
         except Exception:
-            logger.exception("Dense point-cloud initialization failed; falling back to sparse COLMAP points")
+            logger.exception(
+                "Dense point-cloud initialization failed; falling back to sparse COLMAP points"
+            )
 
     if len(xyz) < 32:
         valid_points = [
@@ -252,22 +339,198 @@ def _initial_gaussians(points, max_points, device, dense_point_cloud_path=None):
             / 255.0
         )
 
-    distances, _ = cKDTree(xyz).query(xyz, k=min(4, len(xyz)))
-    if distances.ndim == 1:
-        distances = distances[:, None]
-    nearest = np.maximum(
-        np.mean(np.square(distances[:, 1:]), axis=1) ** 0.5,
-        1e-4,
-    )
-    log_scales = np.log(nearest * 0.5).astype(np.float32)
-
-    means = torch.from_numpy(xyz).to(device)
+    log_scales, quaternions = _pca_surface_initialization(xyz)
+    means = torch.from_numpy(np.ascontiguousarray(xyz)).to(device)
     colors = torch.from_numpy(np.clip(rgb, 0.0, 1.0)).to(device)
-    scales = torch.from_numpy(
-        np.repeat(log_scales[:, None], 3, axis=1)
-    ).to(device)
+    scales = torch.from_numpy(log_scales).to(device)
+    initial_quats = torch.from_numpy(quaternions).to(device)
 
-    return means, colors, scales
+    return means, colors, scales, initial_quats
+
+
+def _read_colmap_depth_map(path: Path) -> np.ndarray:
+    with path.open("rb") as file:
+        header = bytearray()
+        delimiter_count = 0
+        while delimiter_count < 3:
+            value = file.read(1)
+            if not value:
+                raise RuntimeError(f"COLMAP depth-map header is incomplete: {path}")
+            header.extend(value)
+            if value == b"&":
+                delimiter_count += 1
+
+        dimensions = [
+            int(value)
+            for value in header.decode("ascii").strip("&").split("&")
+        ]
+        if len(dimensions) != 3:
+            raise RuntimeError(f"Invalid COLMAP depth-map dimensions: {path}")
+        width, height, channels = dimensions
+        if width <= 0 or height <= 0 or channels != 1:
+            raise RuntimeError(
+                f"Expected a positive single-channel COLMAP depth map: {path}"
+            )
+
+        values = np.fromfile(file, dtype="<f4")
+    expected_values = width * height * channels
+    if values.size != expected_values:
+        raise RuntimeError(
+            f"COLMAP depth map is truncated: found {values.size} values, "
+            f"expected {expected_values}: {path}"
+        )
+    return values.reshape((width, height, channels), order="F").transpose(
+        1, 0, 2
+    )[:, :, 0]
+
+
+def _load_colmap_depth_target(
+    depth_map_dir: Path | None,
+    image_name: str,
+    target_size: tuple[int, int],
+):
+    if depth_map_dir is None:
+        return None, None
+    depth_path = depth_map_dir / f"{image_name}.geometric.bin"
+    if not depth_path.is_file():
+        return None, None
+
+    try:
+        depth = _read_colmap_depth_map(depth_path)
+    except Exception:
+        logger.exception("Could not read COLMAP geometric depth map: {}", depth_path)
+        return None, None
+
+    valid = np.isfinite(depth) & (depth > 0.0)
+    target_height, target_width = target_size
+    if depth.shape != (target_height, target_width):
+        interpolation = (
+            cv2.INTER_AREA
+            if target_width < depth.shape[1] or target_height < depth.shape[0]
+            else cv2.INTER_LINEAR
+        )
+        valid_weight = cv2.resize(
+            valid.astype(np.float32),
+            (target_width, target_height),
+            interpolation=interpolation,
+        )
+        weighted_depth = cv2.resize(
+            np.where(valid, depth, 0.0).astype(np.float32),
+            (target_width, target_height),
+            interpolation=interpolation,
+        )
+        valid = valid_weight >= 0.5
+        depth = weighted_depth / np.maximum(valid_weight, 1e-6)
+
+    valid &= np.isfinite(depth) & (depth > 0.0)
+    depth = np.where(valid, depth, 0.0).astype(np.float32)
+    return (
+        torch.from_numpy(depth[None, :, :, None]),
+        torch.from_numpy(valid[None, :, :, None]),
+    )
+
+
+def _resize_depth_target(depth, valid, height: int, width: int):
+    valid_float = valid.float().permute(0, 3, 1, 2)
+    weights = F.interpolate(
+        valid_float,
+        size=(height, width),
+        mode="bilinear",
+        align_corners=False,
+    )
+    weighted_depth = F.interpolate(
+        (depth * valid.to(dtype=depth.dtype)).permute(0, 3, 1, 2),
+        size=(height, width),
+        mode="bilinear",
+        align_corners=False,
+    )
+    resized_depth = weighted_depth / weights.clamp_min(1e-6)
+    resized_valid = weights > 0.5
+    return (
+        resized_depth.permute(0, 2, 3, 1).contiguous(),
+        resized_valid.permute(0, 2, 3, 1).contiguous(),
+    )
+
+
+def _depth_to_normals(depth: torch.Tensor, intrinsics: torch.Tensor) -> torch.Tensor:
+    depth_map = depth[..., 0]
+    batch_size, height, width = depth_map.shape
+    y, x = torch.meshgrid(
+        torch.arange(height, device=depth.device, dtype=depth.dtype),
+        torch.arange(width, device=depth.device, dtype=depth.dtype),
+        indexing="ij",
+    )
+    fx = intrinsics[:, 0, 0].view(batch_size, 1, 1)
+    fy = intrinsics[:, 1, 1].view(batch_size, 1, 1)
+    cx = intrinsics[:, 0, 2].view(batch_size, 1, 1)
+    cy = intrinsics[:, 1, 2].view(batch_size, 1, 1)
+    points = torch.stack(
+        [
+            (x.unsqueeze(0) - cx) * depth_map / fx.clamp_min(1e-6),
+            (y.unsqueeze(0) - cy) * depth_map / fy.clamp_min(1e-6),
+            depth_map,
+        ],
+        dim=-1,
+    )
+    horizontal = points[:, 1:-1, 2:] - points[:, 1:-1, :-2]
+    vertical = points[:, 2:, 1:-1] - points[:, :-2, 1:-1]
+    return F.normalize(
+        torch.cross(horizontal, vertical, dim=-1),
+        dim=-1,
+        eps=1e-6,
+    )
+
+
+def _geometric_regularization_losses(
+    rendered_depth: torch.Tensor,
+    target_depth: torch.Tensor,
+    target_valid: torch.Tensor,
+    rendered_alpha: torch.Tensor,
+    intrinsics: torch.Tensor,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    zero = rendered_depth.new_zeros(())
+    if rendered_depth.shape[1] < 3 or rendered_depth.shape[2] < 3:
+        return zero, zero
+
+    predicted = rendered_depth[..., 0]
+    target = target_depth[..., 0]
+    alpha = rendered_alpha[..., 0].detach()
+    valid = (
+        target_valid[..., 0].bool()
+        & torch.isfinite(target)
+        & torch.isfinite(predicted)
+        & (target > 1e-6)
+        & (predicted > 1e-6)
+        & (alpha > 0.2)
+    )
+    if int(valid.sum().item()) < 64:
+        return zero, zero
+
+    depth_loss = F.smooth_l1_loss(
+        torch.log(predicted[valid]),
+        torch.log(target[valid]),
+        beta=0.1,
+    )
+
+    predicted_normals = _depth_to_normals(rendered_depth, intrinsics)
+    target_normals = _depth_to_normals(target_depth, intrinsics)
+    center_valid = valid[:, 1:-1, 1:-1]
+    normal_valid = (
+        center_valid
+        & valid[:, 1:-1, :-2]
+        & valid[:, 1:-1, 2:]
+        & valid[:, :-2, 1:-1]
+        & valid[:, 2:, 1:-1]
+    )
+    if int(normal_valid.sum().item()) < 64:
+        return depth_loss, zero
+
+    normal_alignment = torch.sum(
+        predicted_normals * target_normals,
+        dim=-1,
+    ).abs().clamp(0.0, 1.0)
+    normal_loss = (1.0 - normal_alignment[normal_valid]).mean()
+    return depth_loss, normal_loss
 
 
 def _write_gaussian_ply(path, params, max_gaussians: int):
@@ -527,15 +790,44 @@ def train_gaussian_splats(
     device = torch.device("cuda")
     torch.set_float32_matmul_precision("high")
 
-    cameras, images, points = read_model(str(model_dir), ext=".bin")
+    training_model_dir = Path(model_dir)
+    training_image_dir = Path(image_dir)
+    depth_map_dir = None
+    if dense_point_cloud_path is not None:
+        dense_workspace = Path(dense_point_cloud_path).parent
+        dense_model_dir = dense_workspace / "sparse"
+        dense_image_dir = dense_workspace / "images"
+        required_model_files = (
+            dense_model_dir / "cameras.bin",
+            dense_model_dir / "images.bin",
+            dense_model_dir / "points3D.bin",
+        )
+        if dense_image_dir.is_dir() and all(
+            path.is_file() for path in required_model_files
+        ):
+            training_model_dir = dense_model_dir
+            training_image_dir = dense_image_dir
+            candidate_depth_dir = dense_workspace / "stereo" / "depth_maps"
+            if candidate_depth_dir.is_dir():
+                depth_map_dir = candidate_depth_dir
+            logger.info(
+                "Using COLMAP-undistorted training images and cameras from {}",
+                dense_workspace,
+            )
+
+    cameras, images, points = read_model(str(training_model_dir), ext=".bin")
     if not images:
-        raise RuntimeError("COLMAP sparse model contains no registered images.")
+        raise RuntimeError("COLMAP model contains no registered images.")
 
     max_points = int(os.getenv("GSPLAT_MAX_INITIAL_GAUSSIANS", "50000"))
     max_gaussians = int(os.getenv("GSPLAT_MAX_GAUSSIANS", "200000"))
     growth_stop_ratio = float(os.getenv("GSPLAT_GROWTH_STOP_RATIO", "0.98"))
-    max_steps = int(os.getenv("GSPLAT_MAX_STEPS", "12000"))
-    max_image_size = int(os.getenv("GSPLAT_MAX_IMAGE_SIZE", "1280"))
+    max_steps = int(os.getenv("GSPLAT_MAX_STEPS", "24000"))
+    max_image_size = int(os.getenv("GSPLAT_MAX_IMAGE_SIZE", "1600"))
+    refine_stop_ratio = float(os.getenv("GSPLAT_REFINE_STOP_RATIO", "0.92"))
+    absgrad_grow_grad2d = float(os.getenv("GSPLAT_ABSGRAD_GROW_GRAD2D", "0.0008"))
+    depth_loss_weight = float(os.getenv("GSPLAT_DEPTH_LOSS_WEIGHT", "0.1"))
+    normal_loss_weight = float(os.getenv("GSPLAT_NORMAL_LOSS_WEIGHT", "0.025"))
     max_sh_degree = int(os.getenv("GSPLAT_MAX_SH_DEGREE", "3"))
     sh_degree_interval = int(os.getenv("GSPLAT_SH_DEGREE_INTERVAL", "1000"))
     validation_interval = max(100, int(os.getenv("GSPLAT_VALIDATION_INTERVAL", "1000")))
@@ -545,6 +837,17 @@ def train_gaussian_splats(
         raise ValueError("GSPLAT_MAX_GAUSSIANS must be greater than zero.")
     if not 0.0 < growth_stop_ratio <= 1.0:
         raise ValueError("GSPLAT_GROWTH_STOP_RATIO must be in the range (0, 1].")
+    if not 0.0 < refine_stop_ratio <= 1.0:
+        raise ValueError("GSPLAT_REFINE_STOP_RATIO must be in the range (0, 1].")
+    if not np.isfinite(absgrad_grow_grad2d) or absgrad_grow_grad2d <= 0.0:
+        raise ValueError("GSPLAT_ABSGRAD_GROW_GRAD2D must be a finite positive value.")
+    if (
+        not np.isfinite(depth_loss_weight)
+        or depth_loss_weight < 0.0
+        or not np.isfinite(normal_loss_weight)
+        or normal_loss_weight < 0.0
+    ):
+        raise ValueError("Gaussian geometric loss weights must be finite and non-negative.")
     if max_image_size < 64:
         raise ValueError("GSPLAT_MAX_IMAGE_SIZE must be at least 64.")
     if not 0 <= max_sh_degree <= 3:
@@ -552,16 +855,17 @@ def train_gaussian_splats(
     if sh_degree_interval < 1:
         raise ValueError("GSPLAT_SH_DEGREE_INTERVAL must be at least one.")
 
-    means, initial_colors, initial_scales = _initial_gaussians(
+    means, initial_colors, initial_scales, initial_quats = _initial_gaussians(
         points,
         max_points=max_points,
         device=device,
         dense_point_cloud_path=dense_point_cloud_path,
     )
+    initial_gaussian_count = len(means)
 
     training_views = []
     for image in sorted(images.values(), key=lambda item: item.name):
-        image_path = image_dir / image.name
+        image_path = training_image_dir / image.name
         if not image_path.is_file():
             logger.warning("Skipping missing COLMAP image: {}", image_path)
             continue
@@ -578,6 +882,11 @@ def train_gaussian_splats(
             max_image_size,
             torch.device("cpu"),
         )
+        depth_target, depth_valid = _load_colmap_depth_target(
+            depth_map_dir,
+            image.name,
+            target.shape[1:3],
+        )
 
         training_views.append(
             {
@@ -586,12 +895,26 @@ def train_gaussian_splats(
                 "viewmat": torch.from_numpy(viewmat).to(device).unsqueeze(0),
                 "target": target,
                 "intrinsics": intrinsics,
+                "depth_target": depth_target,
+                "depth_valid": depth_valid,
             }
         )
 
     if len(training_views) < 2:
         raise RuntimeError(
             "At least two registered COLMAP images must be available for training."
+        )
+    geometry_supervision_views = sum(
+        view["depth_target"] is not None for view in training_views
+    )
+    logger.info(
+        "Loaded COLMAP geometric depth supervision for {}/{} training views",
+        geometry_supervision_views,
+        len(training_views),
+    )
+    if geometry_supervision_views == 0:
+        logger.warning(
+            "No COLMAP geometric depth maps were found; geometric losses will be skipped."
         )
 
     validation_views = []
@@ -644,12 +967,7 @@ def train_gaussian_splats(
         {
             "means": torch.nn.Parameter(means),
             "scales": torch.nn.Parameter(initial_scales),
-            "quats": torch.nn.Parameter(
-                torch.tensor(
-                    [1.0, 0.0, 0.0, 0.0],
-                    device=device,
-                ).repeat(len(means), 1)
-            ),
+            "quats": torch.nn.Parameter(initial_quats),
             "opacities": torch.nn.Parameter(
                 torch.full(
                     (len(means),),
@@ -689,28 +1007,33 @@ def train_gaussian_splats(
     scene_extent = max(scene_extent, 1e-3)
 
     strategy = DefaultStrategy(
-        grow_grad2d=0.0002,
+        grow_grad2d=absgrad_grow_grad2d,
         prune_opa=0.005,
         refine_start_iter=min(500, max(10, max_steps // 10)),
-        refine_stop_iter=max(1, int(max_steps * 0.85)),
+        refine_stop_iter=max(1, int(max_steps * refine_stop_ratio)),
         refine_every=100,
         reset_every=max(100, min(3000, max_steps // 2)),
         pause_refine_after_reset=min(max(100, len(training_views)), 1000),
+        absgrad=True,
     )
     strategy.check_sanity(params, optimizers)
     strategy_state = strategy.initialize_state(scene_scale=scene_extent)
 
     logger.info(
-        "Starting gsplat training: {} images, {} initial Gaussians, {} steps, image max {}, max SH degree {}, degree interval {}",
+        "Starting gsplat training: {} images, {} PCA-initialized Gaussians, {} steps, image max {}, max SH degree {}, degree interval {}, AbsGrad threshold {}",
         len(training_views),
         len(means),
         max_steps,
         max_image_size,
         max_sh_degree,
         sh_degree_interval,
+        absgrad_grow_grad2d,
     )
 
-    resolution_stages = sorted({min(max_image_size, size) for size in (512, 896, 1280)})
+    resolution_stages = sorted(
+        {min(max_image_size, size) for size in (512, 896, 1280, 1600, 1920)}
+        | {max_image_size}
+    )
     last_resolution = None
     last_loss = None
     last_active_sh_degree = -1
@@ -737,13 +1060,18 @@ def train_gaussian_splats(
         view = random.choice(training_views)
         target = view["target"]
         intrinsics = view["intrinsics"]
+        depth_target = view["depth_target"]
+        depth_valid = view["depth_valid"]
         if target.device != device:
             target = target.to(device, non_blocking=True)
             intrinsics = intrinsics.to(device, non_blocking=True)
+        if depth_target is not None:
+            depth_target = depth_target.to(device, non_blocking=True)
+            depth_valid = depth_valid.to(device, non_blocking=True)
 
         stage_index = min(
             len(resolution_stages) - 1,
-            step * len(resolution_stages) // max_steps,
+            int((step + 1) * len(resolution_stages) / max_steps),
         )
         stage_resolution = resolution_stages[stage_index]
         if stage_resolution != last_resolution:
@@ -762,8 +1090,15 @@ def train_gaussian_splats(
             intrinsics = intrinsics.clone()
             intrinsics[:, 0, :] *= stage_width / source_width
             intrinsics[:, 1, :] *= stage_height / source_height
+            if depth_target is not None:
+                depth_target, depth_valid = _resize_depth_target(
+                    depth_target,
+                    depth_valid,
+                    stage_height,
+                    stage_width,
+                )
 
-        rendered, _, info = rasterization(
+        rendered, rendered_alpha, info = rasterization(
             means=params["means"],
             quats=F.normalize(params["quats"], dim=-1),
             scales=torch.exp(params["scales"]),
@@ -776,7 +1111,12 @@ def train_gaussian_splats(
             packed=True,
             sh_degree=active_sh_degree,
             rasterize_mode="antialiased",
+            render_mode="RGB+ED",
+            absgrad=True,
         )
+
+        rendered_rgb = rendered[..., :3]
+        rendered_depth = rendered[..., 3:4]
 
         strategy.step_pre_backward(
             params,
@@ -786,7 +1126,29 @@ def train_gaussian_splats(
             info,
         )
 
-        loss = F.l1_loss(rendered, target) + 0.2 * _ssim_loss(rendered, target)
+        photometric_loss = (
+            F.l1_loss(rendered_rgb, target)
+            + 0.2 * _ssim_loss(rendered_rgb, target)
+        )
+        depth_loss = rendered_rgb.new_zeros(())
+        normal_loss = rendered_rgb.new_zeros(())
+        if depth_target is not None:
+            depth_loss, normal_loss = _geometric_regularization_losses(
+                rendered_depth,
+                depth_target,
+                depth_valid,
+                rendered_alpha,
+                intrinsics,
+            )
+        geometry_ramp = min(
+            1.0,
+            (step + 1) / max(500, int(max_steps * 0.1)),
+        )
+        loss = (
+            photometric_loss
+            + depth_loss_weight * geometry_ramp * depth_loss
+            + normal_loss_weight * geometry_ramp * normal_loss
+        )
         loss.backward()
 
         if (
@@ -853,10 +1215,13 @@ def train_gaussian_splats(
                     )
         if (step + 1) % 100 == 0 or step == 0:
             logger.info(
-                "gsplat step {}/{} | loss {:.6f} | Gaussians {}",
+                "gsplat step {}/{} | loss {:.6f} | rgb {:.6f} | depth {:.6f} | normal {:.6f} | Gaussians {}",
                 step + 1,
                 max_steps,
                 last_loss,
+                float(photometric_loss.detach().item()),
+                float(depth_loss.detach().item()),
+                float(normal_loss.detach().item()),
                 len(params["means"]),
             )
 
@@ -891,6 +1256,13 @@ def train_gaussian_splats(
     result = {
         "iterations": max_steps,
         "training_images": len(training_views),
+        "initial_gaussian_count": initial_gaussian_count,
+        "geometry_supervision_views": geometry_supervision_views,
+        "depth_loss_weight": depth_loss_weight,
+        "normal_loss_weight": normal_loss_weight,
+        "max_image_size": max_image_size,
+        "absgrad_enabled": True,
+        "absgrad_grow_grad2d": absgrad_grow_grad2d,
         "gaussian_count": int(len(params["means"])),
         "exported_gaussian_count": exported_count,
         "validated_gaussian_count": validated_count,
