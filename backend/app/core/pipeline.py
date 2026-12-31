@@ -11,6 +11,7 @@ from app.pipelines.frame_extract.reconstruction_selector import select_reconstru
 from app.core.logger import get_logger
 from app.utils.video import normalize_video
 from app.pipelines.sfm.run_sfm import run_colmap_sfm
+from app.pipelines.sfm.pose_quality import validate_sparse_model
 from app.pipelines.sfm.parse_output import build_scene_json
 from app.pipelines.detection.run_detection import run_detection_and_projection
 from app.pipelines.tracking.trajectories import associate_events_to_trajectories
@@ -117,6 +118,14 @@ def run_pipeline(job_id: str, uid: str):
 
         if not best_model_dir.exists():
             raise RuntimeError("Selected sparse model does not exist")
+
+        pose_quality = validate_sparse_model(best_model_dir)
+        if not pose_quality["accepted"]:
+            reasons = "; ".join(pose_quality["rejection_reasons"])
+            raise RuntimeError(
+                "COLMAP sparse model rejected by camera-pose quality checks: "
+                + reasons
+            )
 
         dense_point_cloud_path = None
         dense_enabled = os.getenv("COLMAP_DENSE_MVS_ENABLED", "1").strip().lower() not in {
