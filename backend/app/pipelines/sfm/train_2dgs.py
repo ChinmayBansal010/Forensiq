@@ -304,11 +304,11 @@ def _geometry_metrics(
     return {
         "prediction_representation": prediction_label,
         "reference": "COLMAP dense MVS fused point cloud",
-        "prediction_to_reference_mean_m": float(prediction_to_reference.mean()),
-        "prediction_to_reference_p95_m": float(np.percentile(prediction_to_reference, 95)),
-        "reference_to_prediction_mean_m": float(reference_to_prediction.mean()),
-        "reference_to_prediction_p95_m": float(np.percentile(reference_to_prediction, 95)),
-        "symmetric_chamfer_mean_m": float(
+        "prediction_to_reference_mean_scene_units": float(prediction_to_reference.mean()),
+        "prediction_to_reference_p95_scene_units": float(np.percentile(prediction_to_reference, 95)),
+        "reference_to_prediction_mean_scene_units": float(reference_to_prediction.mean()),
+        "reference_to_prediction_p95_scene_units": float(np.percentile(reference_to_prediction, 95)),
+        "symmetric_chamfer_mean_scene_units": float(
             0.5 * (prediction_to_reference.mean() + reference_to_prediction.mean())
         ),
         "sample_count_prediction": int(len(predicted)),
@@ -396,11 +396,11 @@ def train_2dgs_backend(
             "with --recursive and build its submodules in the dedicated environment."
         )
 
-    iterations = int(os.getenv("TWODGS_ITERATIONS", "12000"))
+    iterations = int(os.getenv("TWODGS_ITERATIONS", "24000"))
     lambda_normal = float(os.getenv("TWODGS_LAMBDA_NORMAL", "0.05"))
     lambda_dist = float(os.getenv("TWODGS_LAMBDA_DIST", "1000"))
     depth_ratio = float(os.getenv("TWODGS_DEPTH_RATIO", "0"))
-    max_image_size = int(os.getenv("TWODGS_MAX_IMAGE_SIZE", "1280"))
+    max_image_size = int(os.getenv("TWODGS_MAX_IMAGE_SIZE", "1600"))
     mesh_resolution = int(os.getenv("TWODGS_MESH_RESOLUTION", "1024"))
     gpu_index = os.getenv("TWODGS_GPU_INDEX", "0").strip()
 
