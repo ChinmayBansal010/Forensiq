@@ -67,6 +67,23 @@ def _camera_parameters(camera):
     return intrinsics, distortion
 
 
+def _scale_intrinsics_to_image(
+    intrinsics: np.ndarray,
+    camera_width: int,
+    camera_height: int,
+    image_width: int,
+    image_height: int,
+) -> np.ndarray:
+    dimensions = (camera_width, camera_height, image_width, image_height)
+    if any(int(value) <= 0 for value in dimensions):
+        raise ValueError("Camera and training image dimensions must be positive.")
+
+    scaled = np.asarray(intrinsics, dtype=np.float32).copy()
+    scaled[0, :] *= float(image_width) / float(camera_width)
+    scaled[1, :] *= float(image_height) / float(camera_height)
+    return scaled
+
+
 def _load_training_image(image_path, camera, max_image_size, device):
     image = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
     if image is None:
@@ -75,6 +92,14 @@ def _load_training_image(image_path, camera, max_image_size, device):
     image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
     image = _srgb_to_linear(image / np.float32(255.0))
     intrinsics, distortion = _camera_parameters(camera)
+    height, width = image.shape[:2]
+    intrinsics = _scale_intrinsics_to_image(
+        intrinsics,
+        camera.width,
+        camera.height,
+        width,
+        height,
+    )
 
     if distortion is not None:
         if camera.model == "OPENCV_FISHEYE":
@@ -87,7 +112,6 @@ def _load_training_image(image_path, camera, max_image_size, device):
         else:
             image = cv2.undistort(image, intrinsics, distortion)
 
-    height, width = image.shape[:2]
     factor = min(1.0, float(max_image_size) / max(width, height))
     if factor < 1.0:
         new_width = max(1, int(round(width * factor)))
