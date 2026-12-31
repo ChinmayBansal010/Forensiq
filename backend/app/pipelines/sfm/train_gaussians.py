@@ -18,6 +18,15 @@ logger = get_logger()
 _SH_C0 = 0.28209479177387814
 
 
+def _srgb_to_linear(values: np.ndarray) -> np.ndarray:
+    values = np.asarray(values, dtype=np.float32)
+    return np.where(
+        values <= 0.04045,
+        values / 12.92,
+        np.power((values + 0.055) / 1.055, 2.4),
+    ).astype(np.float32)
+
+
 def _camera_parameters(camera):
     params = np.asarray(camera.params, dtype=np.float64)
     model = camera.model
@@ -63,6 +72,8 @@ def _load_training_image(image_path, camera, max_image_size, device):
     if image is None:
         raise RuntimeError(f"Unable to read COLMAP training image: {image_path}")
 
+    image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+    image = _srgb_to_linear(image / np.float32(255.0))
     intrinsics, distortion = _camera_parameters(camera)
 
     if distortion is not None:
@@ -89,8 +100,10 @@ def _load_training_image(image_path, camera, max_image_size, device):
         intrinsics[0, :] *= new_width / width
         intrinsics[1, :] *= new_height / height
 
-    image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-    target = torch.from_numpy(image).to(device=device, dtype=torch.float32) / 255.0
+    target = torch.from_numpy(np.ascontiguousarray(image)).to(
+        device=device,
+        dtype=torch.float32,
+    )
     target = target.unsqueeze(0)
     return target, torch.from_numpy(intrinsics).to(device=device).unsqueeze(0)
 
@@ -172,10 +185,11 @@ def _initial_gaussians(points, max_points, device, dense_point_cloud_path=None):
             valid = np.isfinite(dense_xyz).all(axis=1)
             if dense_rgb.shape == dense_xyz.shape:
                 valid &= np.isfinite(dense_rgb).all(axis=1)
+                dense_rgb = _srgb_to_linear(np.clip(dense_rgb, 0.0, 1.0))
             else:
                 dense_rgb = np.full_like(dense_xyz, 0.5)
             dense_xyz = dense_xyz[valid]
-            dense_rgb = np.clip(dense_rgb[valid], 0.01, 0.99)
+            dense_rgb = np.clip(dense_rgb[valid], 0.0, 1.0)
             if len(dense_xyz) >= 32:
                 if len(dense_xyz) > max_points:
                     selected = _spatially_balanced_indices(
@@ -209,7 +223,10 @@ def _initial_gaussians(points, max_points, device, dense_point_cloud_path=None):
                 "at least 32 are required for Gaussian initialization."
             )
         xyz = np.asarray([point.xyz for point in valid_points], dtype=np.float32)
-        rgb = np.asarray([point.rgb for point in valid_points], dtype=np.float32) / 255.0
+        rgb = _srgb_to_linear(
+            np.asarray([point.rgb for point in valid_points], dtype=np.float32)
+            / 255.0
+        )
 
     distances, _ = cKDTree(xyz).query(xyz, k=min(4, len(xyz)))
     if distances.ndim == 1:
@@ -221,7 +238,7 @@ def _initial_gaussians(points, max_points, device, dense_point_cloud_path=None):
     log_scales = np.log(nearest * 0.5).astype(np.float32)
 
     means = torch.from_numpy(xyz).to(device)
-    colors = torch.from_numpy(np.clip(rgb, 0.01, 0.99)).to(device)
+    colors = torch.from_numpy(np.clip(rgb, 0.0, 1.0)).to(device)
     scales = torch.from_numpy(
         np.repeat(log_scales[:, None], 3, axis=1)
     ).to(device)
