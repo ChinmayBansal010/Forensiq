@@ -30,14 +30,10 @@ def test_parse_test_psnr_returns_none_without_test_evaluation():
 
 
 def test_geometry_metrics_are_symmetric_and_report_representation():
-    predicted = np.asarray(
-        [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]],
-        dtype=np.float64,
-    )
-    reference = np.asarray(
-        [[0.0, 0.0, 0.0], [1.0, 0.1, 0.0], [2.0, 0.0, 0.0]],
-        dtype=np.float64,
-    )
+    predicted = np.zeros((128, 3), dtype=np.float64)
+    predicted[:, 0] = np.linspace(0.0, 1.0, 128)
+    reference = predicted.copy()
+    reference[:, 1] = 0.1
 
     result = _geometry_metrics(
         predicted,
