@@ -291,21 +291,17 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
     linear_scales = np.exp(np.clip(scales, -20.0, 20.0))
     opacity_values = 1.0 / (1.0 + np.exp(-np.clip(opacities, -30.0, 30.0)))
     scene_extent = max(float(np.linalg.norm(np.ptp(means, axis=0))), 1e-6)
-    configured_scale_ratio = float(os.getenv("GSPLAT_EXPORT_MAX_SCALE_RATIO", "0.02"))
-    configured_max_anisotropy = float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "100.0"))
+    configured_scale_ratio = float(os.getenv("GSPLAT_EXPORT_MAX_SCALE_RATIO", "0.1"))
     configured_min_opacity = float(os.getenv("GSPLAT_EXPORT_MIN_OPACITY", "0.005"))
     if (
         not np.isfinite(configured_scale_ratio)
         or configured_scale_ratio <= 0.0
-        or not np.isfinite(configured_max_anisotropy)
-        or configured_max_anisotropy <= 0.0
         or not np.isfinite(configured_min_opacity)
         or not 0.0 <= configured_min_opacity <= 1.0
     ):
         raise ValueError("Gaussian export filtering thresholds are invalid.")
 
-    max_scale_ratio = min(configured_scale_ratio, 0.02)
-    max_anisotropy = min(configured_max_anisotropy, 100.0)
+    max_scale_ratio = min(configured_scale_ratio, 0.1)
     min_opacity = max(configured_min_opacity, 0.005)
     max_scale = scene_extent * max_scale_ratio
 
@@ -323,16 +319,14 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
     keep_finite = finite
     keep_opacity = opacity_values >= min_opacity
     keep_scale = largest_scale <= max_scale
-    keep_anisotropy = anisotropy <= max_anisotropy
-    keep = keep_finite & keep_opacity & keep_scale & keep_anisotropy
+    keep = keep_finite & keep_opacity & keep_scale
 
     original_count = len(means)
     logger.info(
-        "Gaussian export filter removals: non-finite={}, low-opacity={}, oversized={}, excessive-anisotropy={}",
+        "Gaussian export filter removals: non-finite={}, low-opacity={}, oversized={}",
         int((~keep_finite).sum()),
         int((keep_finite & ~keep_opacity).sum()),
         int((keep_finite & keep_opacity & ~keep_scale).sum()),
-        int((keep_finite & keep_opacity & keep_scale & ~keep_anisotropy).sum()),
     )
     means = means[keep]
     scales = scales[keep]
@@ -342,12 +336,11 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
     opacity_values = opacity_values[keep]
 
     logger.info(
-        "Gaussian export filtering: {} → {} splats (opacity ≥ {:.3f}, max scale {:.5f}, anisotropy ≤ {:.1f})",
+        "Gaussian export filtering: {} → {} splats (opacity ≥ {:.3f}, max scale {:.5f}; anisotropy reported only)",
         original_count,
         len(means),
         min_opacity,
         max_scale,
-        max_anisotropy,
     )
 
     if len(means) == 0:
