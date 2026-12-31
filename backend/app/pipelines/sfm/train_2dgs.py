@@ -27,7 +27,13 @@ def parse_test_psnr(log_text: str) -> dict | None:
     return {"iteration": int(iteration), "psnr": float(psnr)}
 
 
-def _run_logged(command: list[str], cwd: Path, log_path: Path, stage: str) -> str:
+def _run_logged(
+    command: list[str],
+    cwd: Path,
+    log_path: Path,
+    stage: str,
+    environment: dict | None = None,
+) -> str:
     logger.info("Starting 2DGS {}", stage)
     log_path.parent.mkdir(parents=True, exist_ok=True)
     output_lines = []
@@ -43,7 +49,7 @@ def _run_logged(command: list[str], cwd: Path, log_path: Path, stage: str) -> st
             stderr=subprocess.STDOUT,
             text=True,
             bufsize=1,
-            env=os.environ.copy(),
+            env=environment if environment is not None else os.environ.copy(),
         )
         if process.stdout is not None:
             for line in process.stdout:
@@ -443,50 +449,47 @@ def train_2dgs_backend(
     else:
         env_gpu_index = None
 
-    original_visible_devices = os.environ.get("CUDA_VISIBLE_DEVICES")
+    process_environment = os.environ.copy()
     if env_gpu_index is not None:
-        os.environ["CUDA_VISIBLE_DEVICES"] = env_gpu_index
-    try:
-        training_output = _run_logged(
-            train_command,
-            cwd=repo_dir,
-            log_path=log_path,
-            stage="training",
-        )
-        evaluation = parse_test_psnr(training_output)
+        process_environment["CUDA_VISIBLE_DEVICES"] = env_gpu_index
 
-        point_cloud_path = (
-            model_output_dir
-            / "point_cloud"
-            / f"iteration_{iterations}"
-            / "point_cloud.ply"
-        )
-        if not point_cloud_path.is_file() or point_cloud_path.stat().st_size == 0:
-            raise RuntimeError(
-                f"2DGS training did not produce the expected surfel PLY: {point_cloud_path}"
-            )
+    training_output = _run_logged(
+        train_command,
+        cwd=repo_dir,
+        log_path=log_path,
+        stage="training",
+        environment=process_environment,
+    )
+    evaluation = parse_test_psnr(training_output)
 
-        render_command = [
-            str(python_executable),
-            "render.py",
-            "-s", str(dataset_dir.resolve()),
-            "-m", str(model_output_dir.resolve()),
-            "--iteration", "-1",
-            "--skip_train",
-            "--depth_ratio", str(depth_ratio),
-            "--mesh_res", str(mesh_resolution),
-        ]
-        _run_logged(
-            render_command,
-            cwd=repo_dir,
-            log_path=log_path,
-            stage="test rendering and mesh extraction",
+    point_cloud_path = (
+        model_output_dir
+        / "point_cloud"
+        / f"iteration_{iterations}"
+        / "point_cloud.ply"
+    )
+    if not point_cloud_path.is_file() or point_cloud_path.stat().st_size == 0:
+        raise RuntimeError(
+            f"2DGS training did not produce the expected surfel PLY: {point_cloud_path}"
         )
-    finally:
-        if original_visible_devices is None:
-            os.environ.pop("CUDA_VISIBLE_DEVICES", None)
-        else:
-            os.environ["CUDA_VISIBLE_DEVICES"] = original_visible_devices
+
+    render_command = [
+        str(python_executable),
+        "render.py",
+        "-s", str(dataset_dir.resolve()),
+        "-m", str(model_output_dir.resolve()),
+        "--iteration", "-1",
+        "--skip_train",
+        "--depth_ratio", str(depth_ratio),
+        "--mesh_res", str(mesh_resolution),
+    ]
+    _run_logged(
+        render_command,
+        cwd=repo_dir,
+        log_path=log_path,
+        stage="test rendering and mesh extraction",
+        environment=process_environment,
+    )
 
     rendered_iteration = model_output_dir / "train" / f"ours_{iterations}"
     mesh_candidates = [
