@@ -742,6 +742,16 @@ def _validate_gaussian_ply(
     return vertex_count
 
 
+def _linear_to_srgb_tensor(values: torch.Tensor) -> torch.Tensor:
+    values = values.clamp(0.0, 1.0)
+    srgb = torch.where(
+        values <= 0.0031308,
+        values * 12.92,
+        1.055 * values.pow(1.0 / 2.4) - 0.055,
+    )
+    return srgb.clamp(0.0, 1.0)
+
+
 def _evaluate_views(params, views, sh_degree: int, device) -> dict | None:
     if not views:
         return None
@@ -770,9 +780,13 @@ def _evaluate_views(params, views, sh_degree: int, device) -> dict | None:
                 sh_degree=sh_degree,
                 rasterize_mode="antialiased",
             )
-            mse = float(F.mse_loss(rendered.clamp(0.0, 1.0), target).item())
+            rendered_srgb = _linear_to_srgb_tensor(rendered)
+            target_srgb = _linear_to_srgb_tensor(target)
+            mse = float(F.mse_loss(rendered_srgb, target_srgb).item())
             psnr_values.append(-10.0 * float(np.log10(max(mse, 1e-10))))
-            ssim_values.append(1.0 - float(_ssim_loss(rendered, target).item()))
+            ssim_values.append(
+                1.0 - float(_ssim_loss(rendered_srgb, target_srgb).item())
+            )
 
     return {
         "psnr": float(np.mean(psnr_values)),
