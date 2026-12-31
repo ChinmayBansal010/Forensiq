@@ -5,9 +5,13 @@ from unittest.mock import patch
 
 import numpy as np
 import torch
+from scipy.spatial.transform import Rotation
 
 from app.pipelines.sfm.train_gaussians import (
     _active_sh_degree,
+    _geometric_regularization_losses,
+    _pca_surface_initialization,
+    _read_colmap_depth_map,
     _scale_intrinsics_to_image,
     _srgb_to_linear,
     _spatially_balanced_indices,
@@ -212,6 +216,72 @@ class GaussianSphericalHarmonicsTests(unittest.TestCase):
                 ]
             )
             np.testing.assert_allclose(values[0, 9:54], expected_rest)
+
+
+    def test_pca_initialization_aligns_flat_gaussians_to_surface(self):
+        coordinates = np.linspace(-0.5, 0.5, 9, dtype=np.float32)
+        points = np.asarray(
+            [[x, y, 0.0] for y in coordinates for x in coordinates],
+            dtype=np.float32,
+        )
+        log_scales, quaternions = _pca_surface_initialization(points)
+        scales = np.exp(log_scales)
+        rotations = Rotation.from_quat(quaternions[:, [1, 2, 3, 0]])
+        local_normals = rotations.apply(
+            np.tile(np.asarray([0.0, 0.0, 1.0]), (len(points), 1))
+        )
+
+        self.assertTrue(np.isfinite(log_scales).all())
+        self.assertTrue(np.isfinite(quaternions).all())
+        np.testing.assert_allclose(
+            np.linalg.norm(quaternions, axis=1),
+            np.ones(len(points)),
+            atol=1e-5,
+        )
+        self.assertGreater(float(np.mean(np.abs(local_normals[:, 2]))), 0.99)
+        self.assertTrue(
+            np.all(scales[:, 2] < np.minimum(scales[:, 0], scales[:, 1]))
+        )
+
+    def test_colmap_depth_map_reader_uses_colmap_array_layout(self):
+        expected = np.arange(1, 13, dtype=np.float32).reshape(3, 4)
+        encoded = expected.T[:, :, None].reshape(-1, order="F")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "frame.jpg.geometric.bin"
+            with path.open("wb") as file:
+                file.write(b"4&3&1&")
+                encoded.tofile(file)
+            actual = _read_colmap_depth_map(path)
+        np.testing.assert_array_equal(actual, expected)
+
+    def test_depth_and_normal_consistency_losses_match_flat_depth(self):
+        height = 24
+        width = 32
+        depth = torch.full(
+            (1, height, width, 1),
+            2.0,
+            dtype=torch.float32,
+            requires_grad=True,
+        )
+        target_depth = torch.full_like(depth, 2.0)
+        target_valid = torch.ones_like(depth, dtype=torch.bool)
+        alpha = torch.ones_like(depth)
+        intrinsics = torch.tensor(
+            [[[30.0, 0.0, 15.5], [0.0, 30.0, 11.5], [0.0, 0.0, 1.0]]],
+            dtype=torch.float32,
+        )
+
+        depth_loss, normal_loss = _geometric_regularization_losses(
+            depth,
+            target_depth,
+            target_valid,
+            alpha,
+            intrinsics,
+        )
+        self.assertAlmostEqual(float(depth_loss.item()), 0.0, places=6)
+        self.assertAlmostEqual(float(normal_loss.item()), 0.0, places=6)
+        (depth_loss + normal_loss).backward()
+        self.assertIsNotNone(depth.grad)
 
 
 if __name__ == "__main__":
