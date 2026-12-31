@@ -174,6 +174,7 @@ def run_pipeline(job_id: str, uid: str):
         update_stage(job_id, "GAUSSIAN_SPLATTING", uid)
         gaussian_path = job_dir / "results" / "gaussian" / "point_cloud.ply"
         gaussian_started_at = time.perf_counter()
+        gaussian_result = None
         logger.info(
             "Gaussian Splatting training starting for job {} using COLMAP model {}",
             job_id,
