@@ -1206,7 +1206,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
       </details>
       )}
 
-      {gaussianError && (
+      {gaussianError && viewMode !== "twodgs" && (
         <div className="absolute bottom-4 left-4 z-20 max-w-xl rounded-lg border border-amber-500/40 bg-slate-950/90 px-3 py-2 text-xs text-amber-200 shadow-lg">
           {viewMode === "gaussian"
             ? "Full Gaussian model failed; showing the available preview."
@@ -1218,7 +1218,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
       )}
 
       {comparison && (
-        <details className="absolute bottom-4 left-4 z-20 w-[min(24rem,calc(100%-2rem))] rounded-lg border border-slate-700/70 bg-slate-950/95 p-3 text-[11px] text-slate-200 shadow-xl backdrop-blur">
+        <details className="absolute bottom-4 left-4 z-20 w-[92vw] max-w-sm rounded-lg border border-slate-700/70 bg-slate-950/95 p-3 text-[11px] text-slate-200 shadow-xl backdrop-blur">
           <summary className="cursor-pointer select-none font-semibold text-white">
             2DGS vs 3DGS comparison
           </summary>
@@ -1286,6 +1286,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
           </span>
         </div>
       </div>
+      )}
 
       {viewMode === "twodgs" && twodgsSurfelsUrl ? (
         <TwoDGSSplatViewer url={twodgsSurfelsUrl} />
