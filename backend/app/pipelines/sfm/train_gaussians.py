@@ -597,14 +597,7 @@ def train_gaussian_splats(
     validation_views = []
     if len(training_views) >= 12:
         validation_count = min(8, max(2, len(training_views) // 12))
-        validation_indices = set(
-            np.linspace(
-                1,
-                len(training_views) - 2,
-                num=validation_count,
-                dtype=np.int64,
-            ).tolist()
-        )
+        validation_indices = set(range(0, len(training_views), 8))
         validation_views = [
             view for index, view in enumerate(training_views)
             if index in validation_indices
@@ -848,6 +841,7 @@ def train_gaussian_splats(
                     best_validation_psnr = metrics["psnr"]
                     best_validation_metrics = {
                         **metrics,
+                        "step": step + 1,
                         "sh_degree": active_sh_degree,
                     }
                     torch.save(
@@ -913,6 +907,10 @@ def train_gaussian_splats(
         "validation_views": (
             best_validation_metrics["views"]
             if best_validation_metrics is not None else 0
+        ),
+        "validation_iteration": (
+            best_validation_metrics["step"]
+            if best_validation_metrics is not None else None
         ),
         "max_sh_degree": max_sh_degree,
         "final_sh_degree": (
