@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import shutil
@@ -363,6 +364,92 @@ def compare_reconstruction_geometry(
         }
 
 
+def _validate_2dgs_runtime(
+    python_executable: Path,
+    repo_dir: Path,
+    environment: dict,
+) -> dict:
+    probe_code = (
+        "import json, sys, torch; "
+        "capability = torch.cuda.get_device_capability() if torch.cuda.is_available() else None; "
+        "print(json.dumps({"
+        "'python': sys.version.split()[0], "
+        "'torch': torch.__version__, "
+        "'cuda': torch.version.cuda, "
+        "'cuda_available': torch.cuda.is_available(), "
+        "'capability': capability, "
+        "'architectures': torch.cuda.get_arch_list() if torch.cuda.is_available() else []"
+        "}))"
+    )
+    probe = subprocess.run(
+        [str(python_executable), "-c", probe_code],
+        cwd=str(repo_dir),
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if probe.returncode != 0:
+        raise RuntimeError(
+            "The isolated 2DGS Python environment could not import PyTorch: "
+            + probe.stderr[-2000:]
+        )
+
+    try:
+        runtime = json.loads(probe.stdout.strip().splitlines()[-1])
+    except (IndexError, json.JSONDecodeError) as error:
+        raise RuntimeError(
+            "The isolated 2DGS Python environment returned invalid CUDA runtime information."
+        ) from error
+
+    if not runtime.get("cuda_available"):
+        raise RuntimeError(
+            "The isolated 2DGS environment cannot access CUDA. "
+            "Install a CUDA-enabled PyTorch build and verify the selected GPU."
+        )
+
+    capability = runtime.get("capability") or []
+    cuda_version = runtime.get("cuda") or "0.0"
+    version_match = re.match(r"^(\d+)\.(\d+)", cuda_version)
+    cuda_tuple = (
+        (int(version_match.group(1)), int(version_match.group(2)))
+        if version_match
+        else (0, 0)
+    )
+    architectures = runtime.get("architectures") or []
+
+    if capability and int(capability[0]) >= 12:
+        if cuda_tuple < (12, 8) or "sm_120" not in architectures:
+            raise RuntimeError(
+                "The detected GPU is Blackwell (compute capability 12.x), but the "
+                "2DGS environment lacks a PyTorch build with sm_120 support. "
+                "Use PyTorch 2.7+ with CUDA 12.8+ (CUDA 13.0 is the current stable "
+                "CUDA wheel family), then rebuild the 2DGS CUDA submodules in that "
+                "same environment. The upstream PyTorch 2.0 environment.yml is "
+                "not suitable for this GPU."
+            )
+
+    extension_check = subprocess.run(
+        [str(python_executable), "train.py", "-h"],
+        cwd=str(repo_dir),
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+    if extension_check.returncode != 0:
+        raise RuntimeError(
+            "The 2DGS training entry point could not import its compiled rasterizer "
+            "or dependencies. Rebuild the upstream CUDA submodules inside the "
+            "configured environment.\n"
+            + extension_check.stderr[-2000:]
+        )
+
+    logger.info("Validated isolated 2DGS runtime: {}", runtime)
+    return runtime
+
+
 def train_2dgs_backend(
     model_dir: Path,
     image_dir: Path,
@@ -413,6 +500,15 @@ def train_2dgs_backend(
     if max_image_size < 64 or mesh_resolution < 128:
         raise ValueError("2DGS image size or mesh resolution is too small.")
 
+    process_environment = os.environ.copy()
+    if gpu_index:
+        process_environment["CUDA_VISIBLE_DEVICES"] = gpu_index
+    _validate_2dgs_runtime(
+        python_executable=python_executable,
+        repo_dir=repo_dir,
+        environment=process_environment,
+    )
+
     output_dir.mkdir(parents=True, exist_ok=True)
     dataset_dir, image_count = _prepare_dataset(
         model_dir=model_dir,
@@ -448,10 +544,6 @@ def train_2dgs_backend(
         env_gpu_index = gpu_index
     else:
         env_gpu_index = None
-
-    process_environment = os.environ.copy()
-    if env_gpu_index is not None:
-        process_environment["CUDA_VISIBLE_DEVICES"] = env_gpu_index
 
     training_output = _run_logged(
         train_command,
