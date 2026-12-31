@@ -1216,6 +1216,9 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
             2DGS vs 3DGS comparison
           </summary>
           <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-x-3 gap-y-2">
+            <span />
+            <span className="text-right text-slate-400">2DGS</span>
+            <span className="text-right text-slate-400">3DGS</span>
             <span className="text-slate-400">Novel-view PSNR</span>
             <span className="text-right font-mono">
               {formatPsnr(novelViewComparison?.twodgs?.psnr)}
@@ -1241,11 +1244,6 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
             <span className="col-span-2 text-right font-mono">
               {comparison.evaluation_protocol?.twodgs_held_out_images ?? "N/A"}
             </span>
-          </div>
-          <div className="mt-2 grid grid-cols-3 gap-3 text-[10px] text-slate-400">
-            <span />
-            <span className="text-right">2DGS</span>
-            <span className="text-right">3DGS</span>
           </div>
           <p className="mt-3 leading-relaxed text-slate-400">
             {comparison.interpretation ??
