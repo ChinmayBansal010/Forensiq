@@ -291,9 +291,23 @@ def _write_gaussian_ply(path, params, max_gaussians: int):
     linear_scales = np.exp(np.clip(scales, -20.0, 20.0))
     opacity_values = 1.0 / (1.0 + np.exp(-np.clip(opacities, -30.0, 30.0)))
     scene_extent = max(float(np.linalg.norm(np.ptp(means, axis=0))), 1e-6)
-    max_scale = scene_extent * float(os.getenv("GSPLAT_EXPORT_MAX_SCALE_RATIO", "0.08"))
-    max_anisotropy = float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "1000.0"))
-    min_opacity = float(os.getenv("GSPLAT_EXPORT_MIN_OPACITY", "0.002"))
+    configured_scale_ratio = float(os.getenv("GSPLAT_EXPORT_MAX_SCALE_RATIO", "0.02"))
+    configured_max_anisotropy = float(os.getenv("GSPLAT_EXPORT_MAX_ANISOTROPY", "100.0"))
+    configured_min_opacity = float(os.getenv("GSPLAT_EXPORT_MIN_OPACITY", "0.005"))
+    if (
+        not np.isfinite(configured_scale_ratio)
+        or configured_scale_ratio <= 0.0
+        or not np.isfinite(configured_max_anisotropy)
+        or configured_max_anisotropy <= 0.0
+        or not np.isfinite(configured_min_opacity)
+        or not 0.0 <= configured_min_opacity <= 1.0
+    ):
+        raise ValueError("Gaussian export filtering thresholds are invalid.")
+
+    max_scale_ratio = min(configured_scale_ratio, 0.02)
+    max_anisotropy = min(configured_max_anisotropy, 100.0)
+    min_opacity = max(configured_min_opacity, 0.005)
+    max_scale = scene_extent * max_scale_ratio
 
     finite = (
         np.isfinite(means).all(axis=1)
@@ -529,7 +543,7 @@ def train_gaussian_splats(
     growth_stop_ratio = float(os.getenv("GSPLAT_GROWTH_STOP_RATIO", "0.98"))
     max_steps = int(os.getenv("GSPLAT_MAX_STEPS", "12000"))
     max_image_size = int(os.getenv("GSPLAT_MAX_IMAGE_SIZE", "1280"))
-    max_sh_degree = int(os.getenv("GSPLAT_MAX_SH_DEGREE", "3"))
+    max_sh_degree = int(os.getenv("GSPLAT_MAX_SH_DEGREE", "2"))
     sh_degree_interval = int(os.getenv("GSPLAT_SH_DEGREE_INTERVAL", "1000"))
     validation_interval = max(100, int(os.getenv("GSPLAT_VALIDATION_INTERVAL", "1000")))
     if max_steps < 1:
