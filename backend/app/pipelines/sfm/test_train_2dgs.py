@@ -44,6 +44,6 @@ def test_geometry_metrics_are_symmetric_and_report_representation():
     assert result is not None
     assert result["prediction_representation"] == "test mesh samples"
     assert result["symmetric_chamfer_mean_scene_units"] >= 0.0
-    assert result["sample_count_prediction"] == 3
-    assert result["sample_count_reference"] == 3
+    assert result["sample_count_prediction"] == 128
+    assert result["sample_count_reference"] == 128
     assert result["note"] == "Agreement with COLMAP MVS, not ground-truth accuracy."
