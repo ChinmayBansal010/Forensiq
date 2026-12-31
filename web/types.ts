@@ -36,6 +36,19 @@ export interface SceneAssets {
 
 /* ---------- Scene ---------- */
 
+export interface GeometryDistanceMetrics {
+  prediction_representation?: string;
+  reference?: string;
+  prediction_to_reference_mean_scene_units?: number;
+  prediction_to_reference_p95_scene_units?: number;
+  reference_to_prediction_mean_scene_units?: number;
+  reference_to_prediction_p95_scene_units?: number;
+  symmetric_chamfer_mean_scene_units?: number;
+  sample_count_prediction?: number;
+  sample_count_reference?: number;
+  note?: string;
+}
+
 export interface SceneData {
   camera: SceneCamera;
   frames: FrameData[];
@@ -60,7 +73,11 @@ export interface SceneData {
     };
     surface_geometry?: {
       available?: boolean;
-      [key: string]: unknown;
+      reference?: string;
+      twodgs_mesh_vs_mvs?: GeometryDistanceMetrics | null;
+      threedgs_centers_vs_mvs?: GeometryDistanceMetrics | null;
+      interpretation?: string;
+      reason?: string;
     };
     interpretation?: string;
   };
