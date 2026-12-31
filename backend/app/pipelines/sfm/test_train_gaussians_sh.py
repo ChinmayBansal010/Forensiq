@@ -7,6 +7,7 @@ import torch
 
 from app.pipelines.sfm.train_gaussians import (
     _active_sh_degree,
+    _srgb_to_linear,
     _spatially_balanced_indices,
     _validate_gaussian_ply,
     _write_gaussian_ply,
@@ -14,6 +15,16 @@ from app.pipelines.sfm.train_gaussians import (
 
 
 class GaussianSphericalHarmonicsTests(unittest.TestCase):
+    def test_srgb_to_linear_conversion(self):
+        srgb = np.asarray([0.0, 0.04045, 0.5, 1.0], dtype=np.float32)
+        linear = _srgb_to_linear(srgb)
+        expected = np.asarray(
+            [0.0, 0.04045 / 12.92, 0.21404114, 1.0],
+            dtype=np.float32,
+        )
+        self.assertEqual(linear.dtype, np.float32)
+        np.testing.assert_allclose(linear, expected, rtol=1e-5, atol=1e-7)
+
     def test_progressive_sh_degree_schedule(self):
         expected = {
             0: 0,
