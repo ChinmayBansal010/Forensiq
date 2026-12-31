@@ -1,6 +1,7 @@
 import React, { useMemo, useEffect, useState, useCallback, useRef } from "react";
 import { Canvas, useThree, useFrame } from "@react-three/fiber";
 import { OrbitControls, PerformanceMonitor } from "@react-three/drei";
+import FlyControls from "./FlyControls";
 import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
 import { GaussianSplatPLYLoader } from "three/addons/loaders/GaussianSplatPLYLoader.js";
 import { KSPLATLoader } from "three/addons/loaders/KSPLATLoader.js";
@@ -795,7 +796,10 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
   const [performanceFactor, setPerformanceFactor] = useState(1);
   const [qualityPreset, setQualityPreset] = useState<QualityPreset>("balanced");
   const [backgroundPreset, setBackgroundPreset] =
-    useState<BackgroundPreset>("white");
+    useState<BackgroundPreset>("graphite");
+  const [cameraMode, setCameraMode] = useState<"orbit" | "fly">("orbit");
+  const [moveSpeed, setMoveSpeed] = useState(3);
+  const [lookSensitivity, setLookSensitivity] = useState(0.0025);
   const [pointSize, setPointSize] = useState(1);
   const [showTrajectories, setShowTrajectories] = useState(true);
   const [showFrustums, setShowFrustums] = useState(true);
@@ -917,6 +921,17 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
           Viewer settings
         </summary>
         <div className="mt-3 flex flex-col gap-3">
+          <label className="flex items-center justify-between gap-3">
+            <span>Camera mode</span>
+            <select value={cameraMode} onChange={(event) => setCameraMode(event.target.value as "orbit" | "fly")} className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1">
+              <option value="orbit">Orbit</option><option value="fly">Free flight</option>
+            </select>
+          </label>
+          {cameraMode === "fly" && <>
+            <label className="flex flex-col gap-1"><span className="flex justify-between"><span>Movement speed</span><span>{moveSpeed.toFixed(1)}</span></span><input type="range" min="0.2" max="20" step="0.2" value={moveSpeed} onChange={(event) => setMoveSpeed(Number(event.target.value))} className="w-full accent-blue-500" /></label>
+            <label className="flex flex-col gap-1"><span className="flex justify-between"><span>Look sensitivity</span><span>{lookSensitivity.toFixed(4)}</span></span><input type="range" min="0.0005" max="0.01" step="0.0005" value={lookSensitivity} onChange={(event) => setLookSensitivity(Number(event.target.value))} className="w-full accent-blue-500" /></label>
+            <p className="leading-relaxed text-slate-400">WASD: move · Space/Ctrl: vertical · Shift: boost · Drag left mouse: look · Arrow keys: rotate · Q/E: roll</p>
+          </>}
           <label className="flex items-center justify-between gap-3">
             <span>Background</span>
             <select
@@ -1079,15 +1094,11 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
           resetToken={resetCameraToken}
           pose={viewMode === "gaussian" ? cameraPose : null}
         />
-        <OrbitControls
-          makeDefault
-          enableDamping
-          dampingFactor={0.05}
-          rotateSpeed={0.7}
-          zoomSpeed={1.1}
-          panSpeed={0.6}
-          screenSpacePanning={false}
-        />
+        {cameraMode === "orbit" ? (
+          <OrbitControls makeDefault enableDamping dampingFactor={0.05} rotateSpeed={0.7} zoomSpeed={1.1} panSpeed={0.8} screenSpacePanning />
+        ) : (
+          <FlyControls enabled moveSpeed={moveSpeed} lookSensitivity={lookSensitivity} />
+        )}
 
         <ambientLight intensity={0.4} />
 
