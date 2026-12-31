@@ -503,17 +503,24 @@ def _geometric_regularization_losses(
         & (predicted > 1e-6)
         & (alpha > 0.2)
     )
-    if int(valid.sum().item()) < 64:
-        return zero, zero
-
-    depth_loss = F.smooth_l1_loss(
-        torch.log(predicted[valid]),
-        torch.log(target[valid]),
+    safe_predicted = torch.where(valid, predicted, torch.ones_like(predicted))
+    safe_target = torch.where(valid, target, torch.ones_like(target))
+    depth_values = F.smooth_l1_loss(
+        torch.log(safe_predicted),
+        torch.log(safe_target),
         beta=0.1,
+        reduction="none",
     )
+    valid_float = valid.to(dtype=depth_values.dtype)
+    depth_loss = (depth_values * valid_float).sum() / valid_float.sum().clamp_min(1.0)
 
     predicted_normals = _depth_to_normals(rendered_depth, intrinsics)
-    target_normals = _depth_to_normals(target_depth, intrinsics)
+    safe_target_depth = torch.where(
+        target_valid.bool(),
+        target_depth,
+        torch.zeros_like(target_depth),
+    )
+    target_normals = _depth_to_normals(safe_target_depth, intrinsics)
     center_valid = valid[:, 1:-1, 1:-1]
     normal_valid = (
         center_valid
@@ -522,14 +529,16 @@ def _geometric_regularization_losses(
         & valid[:, :-2, 1:-1]
         & valid[:, 2:, 1:-1]
     )
-    if int(normal_valid.sum().item()) < 64:
-        return depth_loss, zero
-
     normal_alignment = torch.sum(
         predicted_normals * target_normals,
         dim=-1,
     ).abs().clamp(0.0, 1.0)
-    normal_loss = (1.0 - normal_alignment[normal_valid]).mean()
+    normal_mask = normal_valid.to(dtype=normal_alignment.dtype)
+    normal_values = 1.0 - normal_alignment
+    normal_loss = (
+        (normal_values * normal_mask).sum()
+        / normal_mask.sum().clamp_min(1.0)
+    )
     return depth_loss, normal_loss
 
 
