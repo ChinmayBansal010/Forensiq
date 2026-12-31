@@ -1015,6 +1015,17 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
 
   const hasColmapView =
     sceneData.points.length > 0 || Boolean(densePointCloudUrl);
+  const comparison = sceneData.reconstruction_comparison;
+  const novelViewComparison = comparison?.novel_view_rendering;
+  const geometryComparison = comparison?.surface_geometry;
+  const formatPsnr = (value?: number | null) =>
+    typeof value === "number" && Number.isFinite(value)
+      ? value.toFixed(2) + " dB"
+      : "N/A";
+  const formatSceneDistance = (value?: number) =>
+    typeof value === "number" && Number.isFinite(value)
+      ? value.toFixed(4)
+      : "N/A";
 
   return (
     <div className="relative h-full min-h-0 w-full min-w-0 overflow-hidden">
@@ -1197,6 +1208,50 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
             {gaussianError}
           </span>
         </div>
+      )}
+
+      {comparison && (
+        <details className="absolute bottom-4 left-4 z-20 w-[min(24rem,calc(100%-2rem))] rounded-lg border border-slate-700/70 bg-slate-950/95 p-3 text-[11px] text-slate-200 shadow-xl backdrop-blur">
+          <summary className="cursor-pointer select-none font-semibold text-white">
+            2DGS vs 3DGS comparison
+          </summary>
+          <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-x-3 gap-y-2">
+            <span className="text-slate-400">Novel-view PSNR</span>
+            <span className="text-right font-mono">
+              {formatPsnr(novelViewComparison?.twodgs?.psnr)}
+            </span>
+            <span className="text-right font-mono">
+              {formatPsnr(novelViewComparison?.threedgs?.psnr)}
+            </span>
+            <span className="text-slate-400">2DGS surfel mesh vs MVS</span>
+            <span className="col-span-2 text-right font-mono">
+              {formatSceneDistance(
+                geometryComparison?.twodgs_mesh_vs_mvs?.symmetric_chamfer_mean_scene_units,
+              )}{" "}
+              scene units
+            </span>
+            <span className="text-slate-400">3DGS centres vs MVS</span>
+            <span className="col-span-2 text-right font-mono">
+              {formatSceneDistance(
+                geometryComparison?.threedgs_centers_vs_mvs?.symmetric_chamfer_mean_scene_units,
+              )}{" "}
+              scene units
+            </span>
+            <span className="text-slate-400">Held-out views</span>
+            <span className="col-span-2 text-right font-mono">
+              {comparison.evaluation_protocol?.twodgs_held_out_images ?? "N/A"}
+            </span>
+          </div>
+          <div className="mt-2 grid grid-cols-3 gap-3 text-[10px] text-slate-400">
+            <span />
+            <span className="text-right">2DGS</span>
+            <span className="text-right">3DGS</span>
+          </div>
+          <p className="mt-3 leading-relaxed text-slate-400">
+            {comparison.interpretation ??
+              "Geometry distances are relative to COLMAP MVS, not ground truth. 3DGS centres and a 2DGS mesh are different representations."}
+          </p>
+        </details>
       )}
 
       <div className="absolute bottom-4 right-4 z-20 rounded-lg border border-slate-700/70 bg-slate-950/90 px-3 py-2 text-[11px] text-slate-200 shadow-xl backdrop-blur">
