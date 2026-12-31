@@ -26,7 +26,7 @@ def _model_metrics(model_dir: Path):
         else 0
     )
     observations = sum(
-        len(image.point3D_ids)
+        int((image.point3D_ids >= 0).sum())
         for image in images.values()
     )
 
