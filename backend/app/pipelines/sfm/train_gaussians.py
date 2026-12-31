@@ -919,7 +919,6 @@ def train_gaussian_splats(
 
     validation_views = []
     if len(training_views) >= 12:
-        validation_count = min(8, max(2, len(training_views) // 12))
         validation_indices = set(range(0, len(training_views), 8))
         validation_views = [
             view for index, view in enumerate(training_views)
