@@ -128,6 +128,7 @@ def run_pipeline(job_id: str, uid: str):
             )
 
         dense_point_cloud_path = None
+        dense_pointcloud_asset = None
         dense_enabled = os.getenv("COLMAP_DENSE_MVS_ENABLED", "1").strip().lower() not in {
             "0", "false", "no", "off"
         }
@@ -146,9 +147,28 @@ def run_pipeline(job_id: str, uid: str):
                     job_id,
                 )
 
+        if dense_point_cloud_path is not None:
+            try:
+                dense_asset_path = job_dir / "results" / "dense" / "fused.ply"
+                dense_asset_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(dense_point_cloud_path, dense_asset_path)
+                dense_pointcloud_asset = (
+                    f"/jobs/{job_id}/results/dense/fused.ply"
+                )
+                logger.info(
+                    "Published dense point cloud for viewer: {}",
+                    dense_asset_path,
+                )
+            except Exception:
+                logger.exception(
+                    "Could not publish dense point cloud for viewer; "
+                    "Gaussian training will still use the original dense MVS output",
+                )
+
         scene_path = build_scene_json(
             model_dir=best_model_dir,
             output_path=job_dir / "results" / "scene.json",
+            dense_pointcloud=dense_pointcloud_asset,
         )
 
         update_stage(job_id, "GAUSSIAN_SPLATTING", uid)
