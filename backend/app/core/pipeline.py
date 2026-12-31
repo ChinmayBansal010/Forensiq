@@ -241,6 +241,95 @@ def run_pipeline(job_id: str, uid: str):
                 time.perf_counter() - gaussian_started_at,
             )
 
+        twodgs_enabled = os.getenv(
+            "TWODGS_ENABLED", "false"
+        ).strip().lower() in {"1", "true", "yes", "on"}
+        if twodgs_enabled:
+            twodgs_started_at = time.perf_counter()
+            try:
+                from app.pipelines.sfm.train_2dgs import train_2dgs_backend
+
+                dense_workspace_dir = job_dir / "recon" / "dense"
+                if not (dense_workspace_dir / "images").is_dir():
+                    dense_workspace_dir = None
+
+                twodgs_result = train_2dgs_backend(
+                    model_dir=best_model_dir,
+                    image_dir=reconstruction_frames_dir,
+                    output_dir=job_dir / "results" / "twodgs",
+                    dense_workspace_dir=dense_workspace_dir,
+                    dense_point_cloud_path=dense_point_cloud_path,
+                    three_dgs_ply_path=(
+                        gaussian_path if gaussian_path.is_file() else None
+                    ),
+                )
+
+                with open(scene_path, "r", encoding="utf-8") as file:
+                    scene = json.load(file)
+
+                scene_assets = scene.setdefault("assets", {})
+                scene_assets["twodgs_surfels"] = (
+                    f"/jobs/{job_id}/results/twodgs/point_cloud.ply"
+                )
+                scene_assets["twodgs_mesh"] = (
+                    f"/jobs/{job_id}/results/twodgs/mesh.ply"
+                )
+
+                twodgs_evaluation = twodgs_result.get("evaluation") or {}
+                threedgs_evaluation = gaussian_result or {}
+                scene["reconstruction_comparison"] = {
+                    "evaluation_protocol": {
+                        "holdout": (
+                            "Every 8th lexicographically sorted COLMAP image "
+                            "(indices 0, 8, 16, ...)."
+                        ),
+                        "twodgs_training_images": twodgs_result["training_images"],
+                        "twodgs_held_out_images": twodgs_result["held_out_images"],
+                        "threedgs_training_images": threedgs_evaluation.get(
+                            "training_images"
+                        ),
+                        "threedgs_held_out_images": threedgs_evaluation.get(
+                            "validation_views"
+                        ),
+                    },
+                    "novel_view_rendering": {
+                        "metric": "PSNR (dB), higher is better",
+                        "twodgs": {
+                            "psnr": twodgs_evaluation.get("psnr"),
+                            "iteration": twodgs_evaluation.get("iteration"),
+                        },
+                        "threedgs": {
+                            "psnr": threedgs_evaluation.get("validation_psnr"),
+                            "ssim": threedgs_evaluation.get("validation_ssim"),
+                            "iteration": threedgs_evaluation.get(
+                                "validation_iteration"
+                            ),
+                        },
+                    },
+                    "surface_geometry": twodgs_result["geometry_comparison"],
+                    "interpretation": (
+                        "Novel-view scores use the same held-out camera indices. "
+                        "Geometry distances measure agreement with COLMAP MVS, "
+                        "not ground-truth accuracy."
+                    ),
+                }
+                with open(scene_path, "w", encoding="utf-8") as file:
+                    json.dump(scene, file, indent=2)
+
+                logger.info(
+                    "2DGS completed for job {} in {:.2f} seconds: {}",
+                    job_id,
+                    time.perf_counter() - twodgs_started_at,
+                    twodgs_result,
+                )
+            except Exception:
+                logger.exception(
+                    "2DGS failed for job {} after {:.2f} seconds; "
+                    "preserving the COLMAP and 3DGS outputs",
+                    job_id,
+                    time.perf_counter() - twodgs_started_at,
+                )
+
         update_stage(job_id, "DETECTION", uid)
         events_path = run_detection_and_projection(
             frames_dir=frames_dir,
