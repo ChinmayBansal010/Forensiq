@@ -614,7 +614,7 @@ const TwoDGSSplatViewer = ({ url }: { url: string }) => {
         if (cancelled || !mountRef.current) return;
 
         objectUrl = URL.createObjectURL(blob);
-        viewer = new GaussianSplats3D.Viewer({
+        const activeViewer = new GaussianSplats3D.Viewer({
           rootElement: mountRef.current,
           useBuiltInControls: true,
           gpuAcceleratedSort: true,
@@ -623,19 +623,24 @@ const TwoDGSSplatViewer = ({ url }: { url: string }) => {
           splatRenderMode: GaussianSplats3D.SplatRenderMode.TwoD,
           sphericalHarmonicsDegree: 2,
         });
+        viewer = activeViewer;
 
-        await viewer.addSplatScene(objectUrl, {
+        await activeViewer.addSplatScene(objectUrl, {
           format: GaussianSplats3D.SceneFormat.Ply,
           showLoadingUI: true,
         });
 
         if (cancelled) {
-          await viewer.dispose();
-          viewer = null;
+          await activeViewer.dispose();
+          if (viewer === activeViewer) viewer = null;
           return;
         }
-        viewer.start();
+        activeViewer.start();
       } catch (loadError) {
+        if (viewer) {
+          void viewer.dispose();
+          viewer = null;
+        }
         if (!cancelled) {
           setError(
             loadError instanceof Error
@@ -1099,6 +1104,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
         </button>
       </div>
 
+      {viewMode !== "twodgs" && (
       <details className="absolute right-4 top-4 z-20 w-64 max-w-[calc(100%-2rem)] rounded-xl border border-slate-700/70 bg-slate-950/95 p-3 text-xs text-slate-200 shadow-xl backdrop-blur">
         <summary className="cursor-pointer select-none font-semibold text-white">
           Viewer settings
@@ -1198,6 +1204,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
           </label>
         </div>
       </details>
+      )}
 
       {gaussianError && (
         <div className="absolute bottom-4 left-4 z-20 max-w-xl rounded-lg border border-amber-500/40 bg-slate-950/90 px-3 py-2 text-xs text-amber-200 shadow-lg">
@@ -1252,6 +1259,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
         </details>
       )}
 
+      {viewMode !== "twodgs" && (
       <div className="absolute bottom-4 right-4 z-20 rounded-lg border border-slate-700/70 bg-slate-950/90 px-3 py-2 text-[11px] text-slate-200 shadow-xl backdrop-blur">
         <div className="grid grid-cols-2 gap-x-4 gap-y-1">
           <span className="text-slate-400">FPS</span>
