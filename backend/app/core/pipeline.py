@@ -11,6 +11,7 @@ from app.pipelines.frame_extract.reconstruction_selector import select_reconstru
 from app.core.logger import get_logger
 from app.utils.video import normalize_video
 from app.pipelines.sfm.run_sfm import run_colmap_sfm
+from app.pipelines.sfm.pose_quality import validate_sparse_model
 from app.pipelines.sfm.parse_output import build_scene_json
 from app.pipelines.detection.run_detection import run_detection_and_projection
 from app.pipelines.tracking.trajectories import associate_events_to_trajectories
@@ -118,7 +119,16 @@ def run_pipeline(job_id: str, uid: str):
         if not best_model_dir.exists():
             raise RuntimeError("Selected sparse model does not exist")
 
+        pose_quality = validate_sparse_model(best_model_dir)
+        if not pose_quality["accepted"]:
+            reasons = "; ".join(pose_quality["rejection_reasons"])
+            raise RuntimeError(
+                "COLMAP sparse model rejected by camera-pose quality checks: "
+                + reasons
+            )
+
         dense_point_cloud_path = None
+        dense_pointcloud_asset = None
         dense_enabled = os.getenv("COLMAP_DENSE_MVS_ENABLED", "1").strip().lower() not in {
             "0", "false", "no", "off"
         }
@@ -137,14 +147,34 @@ def run_pipeline(job_id: str, uid: str):
                     job_id,
                 )
 
+        if dense_point_cloud_path is not None:
+            try:
+                dense_asset_path = job_dir / "results" / "dense" / "fused.ply"
+                dense_asset_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(dense_point_cloud_path, dense_asset_path)
+                dense_pointcloud_asset = (
+                    f"/jobs/{job_id}/results/dense/fused.ply"
+                )
+                logger.info(
+                    "Published dense point cloud for viewer: {}",
+                    dense_asset_path,
+                )
+            except Exception:
+                logger.exception(
+                    "Could not publish dense point cloud for viewer; "
+                    "Gaussian training will still use the original dense MVS output",
+                )
+
         scene_path = build_scene_json(
             model_dir=best_model_dir,
             output_path=job_dir / "results" / "scene.json",
+            dense_pointcloud=dense_pointcloud_asset,
         )
 
         update_stage(job_id, "GAUSSIAN_SPLATTING", uid)
         gaussian_path = job_dir / "results" / "gaussian" / "point_cloud.ply"
         gaussian_started_at = time.perf_counter()
+        gaussian_result = None
         logger.info(
             "Gaussian Splatting training starting for job {} using COLMAP model {}",
             job_id,
@@ -193,7 +223,7 @@ def run_pipeline(job_id: str, uid: str):
             )
             scene_assets["gaussian_splats_sh_degree"] = max(
                 0,
-                min(int(gaussian_result["max_sh_degree"]), 3),
+                min(int(gaussian_result["final_sh_degree"]), 3),
             )
             with open(scene_path, "w", encoding="utf-8") as file:
                 json.dump(scene, file, indent=2)
@@ -210,6 +240,95 @@ def run_pipeline(job_id: str, uid: str):
                 job_id,
                 time.perf_counter() - gaussian_started_at,
             )
+
+        twodgs_enabled = os.getenv(
+            "TWODGS_ENABLED", "false"
+        ).strip().lower() in {"1", "true", "yes", "on"}
+        if twodgs_enabled:
+            twodgs_started_at = time.perf_counter()
+            try:
+                from app.pipelines.sfm.train_2dgs import train_2dgs_backend
+
+                dense_workspace_dir = job_dir / "recon" / "dense"
+                if not (dense_workspace_dir / "images").is_dir():
+                    dense_workspace_dir = None
+
+                twodgs_result = train_2dgs_backend(
+                    model_dir=best_model_dir,
+                    image_dir=reconstruction_frames_dir,
+                    output_dir=job_dir / "results" / "twodgs",
+                    dense_workspace_dir=dense_workspace_dir,
+                    dense_point_cloud_path=dense_point_cloud_path,
+                    three_dgs_ply_path=(
+                        gaussian_path if gaussian_path.is_file() else None
+                    ),
+                )
+
+                with open(scene_path, "r", encoding="utf-8") as file:
+                    scene = json.load(file)
+
+                scene_assets = scene.setdefault("assets", {})
+                scene_assets["twodgs_surfels"] = (
+                    f"/jobs/{job_id}/results/twodgs/point_cloud.ply"
+                )
+                scene_assets["twodgs_mesh"] = (
+                    f"/jobs/{job_id}/results/twodgs/mesh.ply"
+                )
+
+                twodgs_evaluation = twodgs_result.get("evaluation") or {}
+                threedgs_evaluation = gaussian_result or {}
+                scene["reconstruction_comparison"] = {
+                    "evaluation_protocol": {
+                        "holdout": (
+                            "Every 8th lexicographically sorted COLMAP image "
+                            "(indices 0, 8, 16, ...)."
+                        ),
+                        "twodgs_training_images": twodgs_result["training_images"],
+                        "twodgs_held_out_images": twodgs_result["held_out_images"],
+                        "threedgs_training_images": threedgs_evaluation.get(
+                            "training_images"
+                        ),
+                        "threedgs_held_out_images": threedgs_evaluation.get(
+                            "validation_views"
+                        ),
+                    },
+                    "novel_view_rendering": {
+                        "metric": "PSNR (dB), higher is better",
+                        "twodgs": {
+                            "psnr": twodgs_evaluation.get("psnr"),
+                            "iteration": twodgs_evaluation.get("iteration"),
+                        },
+                        "threedgs": {
+                            "psnr": threedgs_evaluation.get("validation_psnr"),
+                            "ssim": threedgs_evaluation.get("validation_ssim"),
+                            "iteration": threedgs_evaluation.get(
+                                "validation_iteration"
+                            ),
+                        },
+                    },
+                    "surface_geometry": twodgs_result["geometry_comparison"],
+                    "interpretation": (
+                        "Novel-view scores use the same held-out camera indices. "
+                        "Geometry distances measure agreement with COLMAP MVS, "
+                        "not ground-truth accuracy."
+                    ),
+                }
+                with open(scene_path, "w", encoding="utf-8") as file:
+                    json.dump(scene, file, indent=2)
+
+                logger.info(
+                    "2DGS completed for job {} in {:.2f} seconds: {}",
+                    job_id,
+                    time.perf_counter() - twodgs_started_at,
+                    twodgs_result,
+                )
+            except Exception:
+                logger.exception(
+                    "2DGS failed for job {} after {:.2f} seconds; "
+                    "preserving the COLMAP and 3DGS outputs",
+                    job_id,
+                    time.perf_counter() - twodgs_started_at,
+                )
 
         update_stage(job_id, "DETECTION", uid)
         events_path = run_detection_and_projection(

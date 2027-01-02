@@ -15,13 +15,24 @@ def parse_camera(model_dir: Path):
     # Video SfM → single camera assumption is valid
     cam = next(iter(cameras.values()))
 
-    # Handle different camera models safely
     params = cam.params.tolist()
+    single_focal_models = {"SIMPLE_PINHOLE", "SIMPLE_RADIAL", "RADIAL"}
+    dual_focal_models = {
+        "PINHOLE",
+        "OPENCV",
+        "FULL_OPENCV",
+        "OPENCV_FISHEYE",
+    }
 
-    fx = params[0]
-    fy = params[1] if len(params) > 1 else params[0]
-    cx = params[2]
-    cy = params[3]
+    if cam.model in single_focal_models:
+        fx = fy = params[0]
+        cx, cy = params[1:3]
+    elif cam.model in dual_focal_models:
+        fx, fy, cx, cy = params[:4]
+    else:
+        raise ValueError(
+            f"Scene metadata does not support COLMAP camera model {cam.model}"
+        )
 
     return {
         "width": cam.width,

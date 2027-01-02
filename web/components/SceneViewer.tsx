@@ -1,12 +1,14 @@
 import React, { useMemo, useEffect, useState, useCallback, useRef } from "react";
 import { Canvas, useThree, useFrame } from "@react-three/fiber";
 import { OrbitControls, PerformanceMonitor } from "@react-three/drei";
+import FlyControls from "./FlyControls";
 import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
 import { GaussianSplatPLYLoader } from "three/addons/loaders/GaussianSplatPLYLoader.js";
 import { KSPLATLoader } from "three/addons/loaders/KSPLATLoader.js";
 import { GaussianSplat } from "three/addons/objects/GaussianSplat.js";
 import * as THREE from "three";
 import * as THREE_WEBGPU from "three/webgpu";
+import * as GaussianSplats3D from "@mkkellogg/gaussian-splats-3d";
 import { SceneData, Trajectory } from "../types";
 import { CameraFrustums } from "./CameraFrustums";
 import { fetchAuthenticatedBlob } from "../services/api";
@@ -596,6 +598,150 @@ const GaussianSplatLayer = ({
   );
 };
 
+
+const TwoDGSSplatViewer = ({ url }: { url: string }) => {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let viewer: GaussianSplats3D.Viewer | null = null;
+    let objectUrl: string | null = null;
+
+    const loadViewer = async () => {
+      try {
+        const blob = await fetchAuthenticatedBlob(url);
+        if (cancelled || !mountRef.current) return;
+
+        objectUrl = URL.createObjectURL(blob);
+        const activeViewer = new GaussianSplats3D.Viewer({
+          rootElement: mountRef.current,
+          useBuiltInControls: true,
+          gpuAcceleratedSort: true,
+          halfPrecisionCovariancesOnGPU: true,
+          sharedMemoryForWorkers: false,
+          splatRenderMode: GaussianSplats3D.SplatRenderMode.TwoD,
+          sphericalHarmonicsDegree: 2,
+        });
+        viewer = activeViewer;
+
+        await activeViewer.addSplatScene(objectUrl, {
+          format: GaussianSplats3D.SceneFormat.Ply,
+          showLoadingUI: true,
+        });
+
+        if (cancelled) {
+          await activeViewer.dispose();
+          if (viewer === activeViewer) viewer = null;
+          return;
+        }
+        activeViewer.start();
+      } catch (loadError) {
+        if (viewer) {
+          void viewer.dispose();
+          viewer = null;
+        }
+        if (!cancelled) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Unable to load the 2DGS surfel model.",
+          );
+        }
+      }
+    };
+
+    setError(null);
+    void loadViewer();
+
+    return () => {
+      cancelled = true;
+      if (viewer) {
+        void viewer.dispose();
+        viewer = null;
+      }
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url]);
+
+  return (
+    <div className="absolute inset-0 bg-[#111827]">
+      <div ref={mountRef} className="h-full w-full" />
+      {error && (
+        <div className="absolute bottom-4 left-4 z-10 max-w-xl rounded-lg border border-amber-500/40 bg-slate-950/95 px-3 py-2 text-xs text-amber-200">
+          2DGS viewer failed: {error}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const TwoDGSMeshLayer = ({ url }: { url: string }) => {
+  const [geometry, setGeometry] = useState<THREE.BufferGeometry | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let loadedGeometry: THREE.BufferGeometry | null = null;
+
+    const loadMesh = async () => {
+      try {
+        const blob = await fetchAuthenticatedBlob(url);
+        const buffer = await blob.arrayBuffer();
+        const parsed = new PLYLoader().parse(buffer);
+        if (!parsed.getAttribute("normal")) parsed.computeVertexNormals();
+        parsed.computeBoundingBox();
+        parsed.computeBoundingSphere();
+        loadedGeometry = parsed;
+
+        if (active) {
+          setGeometry(parsed);
+          setError(null);
+        } else {
+          parsed.dispose();
+        }
+      } catch (loadError) {
+        if (active) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Unable to load the 2DGS mesh.",
+          );
+        }
+      }
+    };
+
+    setGeometry(null);
+    void loadMesh();
+
+    return () => {
+      active = false;
+      loadedGeometry?.dispose();
+    };
+  }, [url]);
+
+  if (error) {
+    return (
+      <div className="absolute bottom-4 left-4 z-20 max-w-xl rounded-lg border border-amber-500/40 bg-slate-950/95 px-3 py-2 text-xs text-amber-200">
+        2DGS mesh failed: {error}
+      </div>
+    );
+  }
+  if (!geometry) return null;
+
+  return (
+    <mesh geometry={geometry} scale={[1, -1, -1]}>
+      <meshStandardMaterial
+        color="#b9c3cf"
+        roughness={0.88}
+        metalness={0}
+        side={THREE.DoubleSide}
+        vertexColors={geometry.hasAttribute("color")}
+      />
+    </mesh>
+  );
+};
+
 const Trajectories = ({
   trajectories,
   currentFrame,
@@ -770,7 +916,7 @@ interface SceneViewerProps {
   onDepthClick: () => void;
 }
 
-type SceneViewMode = "gaussian" | "colmap";
+type SceneViewMode = "gaussian" | "colmap" | "twodgs" | "twodgs-mesh";
 
 const SceneViewer: React.FC<SceneViewerProps> = ({
   sceneData,
@@ -790,12 +936,17 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
     Math.max(0, sceneData.assets?.gaussian_splats_sh_degree ?? 2),
   );
   const densePointCloudUrl = sceneData.assets?.dense_pointcloud;
+  const twodgsSurfelsUrl = sceneData.assets?.twodgs_surfels;
+  const twodgsMeshUrl = sceneData.assets?.twodgs_mesh;
 
   const [deviceDpr, setDeviceDpr] = useState(1);
   const [performanceFactor, setPerformanceFactor] = useState(1);
   const [qualityPreset, setQualityPreset] = useState<QualityPreset>("balanced");
   const [backgroundPreset, setBackgroundPreset] =
-    useState<BackgroundPreset>("white");
+    useState<BackgroundPreset>("graphite");
+  const [cameraMode, setCameraMode] = useState<"orbit" | "fly">("orbit");
+  const [moveSpeed, setMoveSpeed] = useState(3);
+  const [lookSensitivity, setLookSensitivity] = useState(0.0025);
   const [pointSize, setPointSize] = useState(1);
   const [showTrajectories, setShowTrajectories] = useState(true);
   const [showFrustums, setShowFrustums] = useState(true);
@@ -869,6 +1020,17 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
 
   const hasColmapView =
     sceneData.points.length > 0 || Boolean(densePointCloudUrl);
+  const comparison = sceneData.reconstruction_comparison;
+  const novelViewComparison = comparison?.novel_view_rendering;
+  const geometryComparison = comparison?.surface_geometry;
+  const formatPsnr = (value?: number | null) =>
+    typeof value === "number" && Number.isFinite(value)
+      ? value.toFixed(2) + " dB"
+      : "N/A";
+  const formatSceneDistance = (value?: number) =>
+    typeof value === "number" && Number.isFinite(value)
+      ? value.toFixed(4)
+      : "N/A";
 
   return (
     <div className="relative h-full min-h-0 w-full min-w-0 overflow-hidden">
@@ -886,6 +1048,36 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
             }
           >
             Gaussian splats
+          </button>
+        )}
+        {twodgsSurfelsUrl && (
+          <button
+            type="button"
+            onClick={() => setViewMode("twodgs")}
+            aria-pressed={viewMode === "twodgs"}
+            className={
+              "rounded-lg px-3 py-2 text-xs font-semibold transition-colors " +
+              (viewMode === "twodgs"
+                ? "bg-blue-600 text-white"
+                : "text-slate-300 hover:bg-slate-800")
+            }
+          >
+            2DGS surfels
+          </button>
+        )}
+        {twodgsMeshUrl && (
+          <button
+            type="button"
+            onClick={() => setViewMode("twodgs-mesh")}
+            aria-pressed={viewMode === "twodgs-mesh"}
+            className={
+              "rounded-lg px-3 py-2 text-xs font-semibold transition-colors " +
+              (viewMode === "twodgs-mesh"
+                ? "bg-blue-600 text-white"
+                : "text-slate-300 hover:bg-slate-800")
+            }
+          >
+            2DGS mesh
           </button>
         )}
         {hasColmapView && (
@@ -912,11 +1104,23 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
         </button>
       </div>
 
+      {viewMode !== "twodgs" && (
       <details className="absolute right-4 top-4 z-20 w-64 max-w-[calc(100%-2rem)] rounded-xl border border-slate-700/70 bg-slate-950/95 p-3 text-xs text-slate-200 shadow-xl backdrop-blur">
         <summary className="cursor-pointer select-none font-semibold text-white">
           Viewer settings
         </summary>
         <div className="mt-3 flex flex-col gap-3">
+          <label className="flex items-center justify-between gap-3">
+            <span>Camera mode</span>
+            <select value={cameraMode} onChange={(event) => setCameraMode(event.target.value as "orbit" | "fly")} className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1">
+              <option value="orbit">Orbit</option><option value="fly">Free flight</option>
+            </select>
+          </label>
+          {cameraMode === "fly" && <>
+            <label className="flex flex-col gap-1"><span className="flex justify-between"><span>Movement speed</span><span>{moveSpeed.toFixed(1)}</span></span><input type="range" min="0.2" max="20" step="0.2" value={moveSpeed} onChange={(event) => setMoveSpeed(Number(event.target.value))} className="w-full accent-blue-500" /></label>
+            <label className="flex flex-col gap-1"><span className="flex justify-between"><span>Look sensitivity</span><span>{lookSensitivity.toFixed(4)}</span></span><input type="range" min="0.0005" max="0.01" step="0.0005" value={lookSensitivity} onChange={(event) => setLookSensitivity(Number(event.target.value))} className="w-full accent-blue-500" /></label>
+            <p className="leading-relaxed text-slate-400">WASD: move · Space/Ctrl: vertical · Shift: boost · Drag left mouse: look · Arrow keys: rotate · Q/E: roll</p>
+          </>}
           <label className="flex items-center justify-between gap-3">
             <span>Background</span>
             <select
@@ -1000,8 +1204,9 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
           </label>
         </div>
       </details>
+      )}
 
-      {gaussianError && (
+      {gaussianError && viewMode !== "twodgs" && (
         <div className="absolute bottom-4 left-4 z-20 max-w-xl rounded-lg border border-amber-500/40 bg-slate-950/90 px-3 py-2 text-xs text-amber-200 shadow-lg">
           {viewMode === "gaussian"
             ? "Full Gaussian model failed; showing the available preview."
@@ -1012,6 +1217,49 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
         </div>
       )}
 
+      {comparison && (
+        <details className="absolute bottom-4 left-4 z-20 w-[92vw] max-w-sm rounded-lg border border-slate-700/70 bg-slate-950/95 p-3 text-[11px] text-slate-200 shadow-xl backdrop-blur">
+          <summary className="cursor-pointer select-none font-semibold text-white">
+            2DGS vs 3DGS comparison
+          </summary>
+          <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-x-3 gap-y-2">
+            <span />
+            <span className="text-right text-slate-400">2DGS</span>
+            <span className="text-right text-slate-400">3DGS</span>
+            <span className="text-slate-400">Novel-view PSNR</span>
+            <span className="text-right font-mono">
+              {formatPsnr(novelViewComparison?.twodgs?.psnr)}
+            </span>
+            <span className="text-right font-mono">
+              {formatPsnr(novelViewComparison?.threedgs?.psnr)}
+            </span>
+            <span className="text-slate-400">2DGS surfel mesh vs MVS</span>
+            <span className="col-span-2 text-right font-mono">
+              {formatSceneDistance(
+                geometryComparison?.twodgs_mesh_vs_mvs?.symmetric_chamfer_mean_scene_units,
+              )}{" "}
+              scene units
+            </span>
+            <span className="text-slate-400">3DGS centres vs MVS</span>
+            <span className="col-span-2 text-right font-mono">
+              {formatSceneDistance(
+                geometryComparison?.threedgs_centers_vs_mvs?.symmetric_chamfer_mean_scene_units,
+              )}{" "}
+              scene units
+            </span>
+            <span className="text-slate-400">Held-out views</span>
+            <span className="col-span-2 text-right font-mono">
+              {comparison.evaluation_protocol?.twodgs_held_out_images ?? "N/A"}
+            </span>
+          </div>
+          <p className="mt-3 leading-relaxed text-slate-400">
+            {comparison.interpretation ??
+              "Geometry distances are relative to COLMAP MVS, not ground truth. 3DGS centres and a 2DGS mesh are different representations."}
+          </p>
+        </details>
+      )}
+
+      {viewMode !== "twodgs" && (
       <div className="absolute bottom-4 right-4 z-20 rounded-lg border border-slate-700/70 bg-slate-950/90 px-3 py-2 text-[11px] text-slate-200 shadow-xl backdrop-blur">
         <div className="grid grid-cols-2 gap-x-4 gap-y-1">
           <span className="text-slate-400">FPS</span>
@@ -1038,7 +1286,11 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
           </span>
         </div>
       </div>
+      )}
 
+      {viewMode === "twodgs" && twodgsSurfelsUrl ? (
+        <TwoDGSSplatViewer url={twodgsSurfelsUrl} />
+      ) : (
       <Canvas
         dpr={renderDpr}
         gl={async (defaults) => {
@@ -1079,19 +1331,17 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
           resetToken={resetCameraToken}
           pose={viewMode === "gaussian" ? cameraPose : null}
         />
-        <OrbitControls
-          makeDefault
-          enableDamping
-          dampingFactor={0.05}
-          rotateSpeed={0.7}
-          zoomSpeed={1.1}
-          panSpeed={0.6}
-          screenSpacePanning={false}
-        />
+        {cameraMode === "orbit" ? (
+          <OrbitControls makeDefault enableDamping dampingFactor={0.05} rotateSpeed={0.7} zoomSpeed={1.1} panSpeed={0.8} screenSpacePanning />
+        ) : (
+          <FlyControls enabled moveSpeed={moveSpeed} lookSensitivity={lookSensitivity} />
+        )}
 
         <ambientLight intensity={0.4} />
 
-        {viewMode === "gaussian" && gaussianUrl ? (
+        {viewMode === "twodgs-mesh" && twodgsMeshUrl ? (
+          <TwoDGSMeshLayer url={twodgsMeshUrl} />
+        ) : viewMode === "gaussian" && gaussianUrl ? (
           <GaussianSplatLayer
             key={gaussianUrl}
             url={gaussianUrl}
@@ -1131,6 +1381,7 @@ const SceneViewer: React.FC<SceneViewerProps> = ({
 
         {showAxes && <axesHelper args={[1]} />}
       </Canvas>
+      )}
     </div>
   );
 };
