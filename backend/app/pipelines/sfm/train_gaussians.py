@@ -1230,19 +1230,20 @@ def train_gaussian_splats(
             sh_degree=active_sh_degree,
             rasterize_mode="antialiased",
             render_mode="RGB+ED",
-            absgrad=True,
+            absgrad=absgrad_enabled,
         )
 
         rendered_rgb = rendered[..., :3]
         rendered_depth = rendered[..., 3:4]
 
-        strategy.step_pre_backward(
-            params,
-            optimizers,
-            strategy_state,
-            step,
-            info,
-        )
+        if isinstance(strategy, DefaultStrategy):
+            strategy.step_pre_backward(
+                params,
+                optimizers,
+                strategy_state,
+                step,
+                info,
+            )
 
         photometric_loss = (
             F.l1_loss(rendered_rgb, target)
@@ -1262,15 +1263,26 @@ def train_gaussian_splats(
             1.0,
             (step + 1) / max(500, int(max_steps * 0.1)),
         )
+        opacity_regularization = (
+            opacity_reg * torch.sigmoid(params["opacities"]).mean()
+            if opacity_reg > 0.0 else rendered_rgb.new_zeros(())
+        )
+        scale_regularization = (
+            scale_reg * torch.exp(params["scales"]).mean()
+            if scale_reg > 0.0 else rendered_rgb.new_zeros(())
+        )
         loss = (
             photometric_loss
             + depth_loss_weight * geometry_ramp * depth_loss
             + normal_loss_weight * geometry_ramp * normal_loss
+            + opacity_regularization
+            + scale_regularization
         )
         loss.backward()
 
         if (
-            not growth_stopped
+            isinstance(strategy, DefaultStrategy)
+            and not growth_stopped
             and len(params["means"]) >= growth_stop_count
         ):
             strategy.grow_grad2d = float("inf")
@@ -1282,21 +1294,32 @@ def train_gaussian_splats(
                 max_gaussians,
             )
 
-        strategy.step_post_backward(
-            params,
-            optimizers,
-            strategy_state,
-            step,
-            info,
-            packed=True,
-        )
-
-        means_lr = learning_rates["means"] * (0.1 ** (step / max_steps))
-        optimizers["means"].param_groups[0]["lr"] = means_lr
-
         for optimizer in optimizers.values():
             optimizer.step()
             optimizer.zero_grad(set_to_none=True)
+
+        means_scheduler.step()
+        for scheduler in other_schedulers.values():
+            scheduler.step()
+
+        if isinstance(strategy, DefaultStrategy):
+            strategy.step_post_backward(
+                params,
+                optimizers,
+                strategy_state,
+                step,
+                info,
+                packed=True,
+            )
+        else:
+            strategy.step_post_backward(
+                params,
+                optimizers,
+                strategy_state,
+                step,
+                info,
+                lr=means_scheduler.get_last_lr()[0],
+            )
 
         last_loss = float(loss.detach().item())
         should_validate = (
@@ -1333,13 +1356,15 @@ def train_gaussian_splats(
                     )
         if (step + 1) % 100 == 0 or step == 0:
             logger.info(
-                "gsplat step {}/{} | loss {:.6f} | rgb {:.6f} | depth {:.6f} | normal {:.6f} | Gaussians {}",
+                "gsplat step {}/{} | loss {:.6f} | rgb {:.6f} | depth {:.6f} | normal {:.6f} | opacity reg {:.6f} | scale reg {:.6f} | Gaussians {}",
                 step + 1,
                 max_steps,
                 last_loss,
                 float(photometric_loss.detach().item()),
                 float(depth_loss.detach().item()),
                 float(normal_loss.detach().item()),
+                float(opacity_regularization.detach().item()),
+                float(scale_regularization.detach().item()),
                 len(params["means"]),
             )
 
@@ -1379,8 +1404,14 @@ def train_gaussian_splats(
         "depth_loss_weight": depth_loss_weight,
         "normal_loss_weight": normal_loss_weight,
         "max_image_size": max_image_size,
-        "absgrad_enabled": True,
-        "absgrad_grow_grad2d": absgrad_grow_grad2d,
+        "densification_strategy": densification_strategy,
+        "scene_scale": round(scene_scale, 6),
+        "initial_means_lr": learning_rates["means"],
+        "final_means_lr": means_scheduler.get_last_lr()[0],
+        "opacity_regularization": opacity_reg,
+        "scale_regularization": scale_reg,
+        "absgrad_enabled": absgrad_enabled,
+        "absgrad_grow_grad2d": absgrad_grow_grad2d if absgrad_enabled else None,
         "gaussian_count": int(len(params["means"])),
         "exported_gaussian_count": exported_count,
         "validated_gaussian_count": validated_count,
