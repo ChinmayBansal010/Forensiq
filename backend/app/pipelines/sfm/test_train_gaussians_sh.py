@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
@@ -9,6 +10,7 @@ from scipy.spatial.transform import Rotation
 
 from app.pipelines.sfm.train_gaussians import (
     _active_sh_degree,
+    _estimate_scene_scale,
     _geometric_regularization_losses,
     _pca_surface_initialization,
     _read_colmap_depth_map,
@@ -52,6 +54,37 @@ class GaussianSphericalHarmonicsTests(unittest.TestCase):
         )
         self.assertEqual(linear.dtype, np.float32)
         np.testing.assert_allclose(linear, expected, rtol=1e-5, atol=1e-7)
+
+    def test_scene_scale_is_derived_from_colmap_camera_centres(self):
+        images = [
+            SimpleNamespace(
+                qvec=np.asarray([1.0, 0.0, 0.0, 0.0]),
+                tvec=np.asarray([0.0, 0.0, 0.0]),
+            ),
+            SimpleNamespace(
+                qvec=np.asarray([1.0, 0.0, 0.0, 0.0]),
+                tvec=np.asarray([-2.0, 0.0, 0.0]),
+            ),
+            SimpleNamespace(
+                qvec=np.asarray([1.0, 0.0, 0.0, 0.0]),
+                tvec=np.asarray([0.0, -2.0, 0.0]),
+            ),
+        ]
+        scale = _estimate_scene_scale(images)
+        centers = np.asarray(
+            [[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
+            dtype=np.float64,
+        )
+        expected = np.linalg.norm(centers - centers.mean(axis=0), axis=1).max() * 1.1
+        self.assertAlmostEqual(scale, expected, places=6)
+
+    def test_scene_scale_rejects_invalid_camera_trajectory(self):
+        image = SimpleNamespace(
+            qvec=np.asarray([1.0, 0.0, 0.0, 0.0]),
+            tvec=np.asarray([0.0, 0.0, 0.0]),
+        )
+        with self.assertRaises(RuntimeError):
+            _estimate_scene_scale([image, image])
 
     def test_progressive_sh_degree_schedule(self):
         expected = {
