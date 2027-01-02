@@ -9,7 +9,7 @@ import torch.nn.functional as F
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 from gsplat import rasterization
-from gsplat.strategy import DefaultStrategy
+from gsplat.strategy import DefaultStrategy, MCMCStrategy
 
 from app.core.logger import get_logger
 from app.pipelines.sfm.colmap_io import qvec2rotmat, read_model
@@ -194,6 +194,33 @@ def _spatially_balanced_indices(points, scores, max_count):
     return selected[
         np.argsort(scores[selected], kind="stable")[-max_count:]
     ]
+
+
+def _estimate_scene_scale(images) -> float:
+    camera_centers = []
+    for image in images:
+        rotation = qvec2rotmat(image.qvec).astype(np.float64)
+        translation = np.asarray(image.tvec, dtype=np.float64)
+        if rotation.shape != (3, 3) or translation.shape != (3,):
+            continue
+        center = -rotation.T @ translation
+        if np.isfinite(center).all():
+            camera_centers.append(center)
+
+    if len(camera_centers) < 2:
+        raise RuntimeError(
+            "At least two valid COLMAP camera centres are required to scale "
+            "the Gaussian position learning rate."
+        )
+
+    centers = np.asarray(camera_centers, dtype=np.float64)
+    center_mean = centers.mean(axis=0)
+    radius = float(np.linalg.norm(centers - center_mean, axis=1).max())
+    if not np.isfinite(radius) or radius <= 1e-6:
+        raise RuntimeError(
+            "COLMAP camera centres do not provide a valid scene scale."
+        )
+    return max(radius * 1.1, 1e-3)
 
 
 def _pca_surface_initialization(points: np.ndarray, neighbor_count: int = 16):
@@ -858,6 +885,35 @@ def train_gaussian_splats(
     max_sh_degree = int(os.getenv("GSPLAT_MAX_SH_DEGREE", "3"))
     sh_degree_interval = int(os.getenv("GSPLAT_SH_DEGREE_INTERVAL", "1000"))
     validation_interval = max(100, int(os.getenv("GSPLAT_VALIDATION_INTERVAL", "1000")))
+    densification_strategy = os.getenv(
+        "GSPLAT_DENSIFICATION_STRATEGY", "default"
+    ).strip().lower()
+    mcmc_noise_lr = float(os.getenv("GSPLAT_MCMC_NOISE_LR", "500000"))
+    opacity_reg = float(
+        os.getenv(
+            "GSPLAT_OPACITY_REG",
+            "0.01" if densification_strategy == "mcmc" else "0.0",
+        )
+    )
+    scale_reg = float(
+        os.getenv(
+            "GSPLAT_SCALE_REG",
+            "0.01" if densification_strategy == "mcmc" else "0.0",
+        )
+    )
+    if densification_strategy not in {"default", "mcmc"}:
+        raise ValueError(
+            "GSPLAT_DENSIFICATION_STRATEGY must be 'default' or 'mcmc'."
+        )
+    if not np.isfinite(mcmc_noise_lr) or mcmc_noise_lr <= 0.0:
+        raise ValueError("GSPLAT_MCMC_NOISE_LR must be a finite positive value.")
+    if (
+        not np.isfinite(opacity_reg)
+        or opacity_reg < 0.0
+        or not np.isfinite(scale_reg)
+        or scale_reg < 0.0
+    ):
+        raise ValueError("Gaussian opacity and scale regularization must be non-negative.")
     if max_steps < 1:
         raise ValueError("GSPLAT_MAX_STEPS must be greater than zero.")
     if max_gaussians < 1:
@@ -989,6 +1045,8 @@ def train_gaussian_splats(
     )
     initial_sh[:, 0, :] = (initial_colors - 0.5) / _SH_C0
 
+    scene_scale = _estimate_scene_scale(images.values())
+    initial_opacity = 0.5 if densification_strategy == "mcmc" else 0.1
     params = torch.nn.ParameterDict(
         {
             "means": torch.nn.Parameter(means),
@@ -997,7 +1055,7 @@ def train_gaussian_splats(
             "opacities": torch.nn.Parameter(
                 torch.full(
                     (len(means),),
-                    float(np.log(0.1 / 0.9)),
+                    float(np.log(initial_opacity / (1.0 - initial_opacity))),
                     device=device,
                 )
             ),
@@ -1007,7 +1065,7 @@ def train_gaussian_splats(
     )
 
     learning_rates = {
-        "means": 1.6e-4,
+        "means": 1.6e-4 * scene_scale,
         "scales": 5.0e-3,
         "quats": 1.0e-3,
         "opacities": 5.0e-2,
@@ -1025,35 +1083,69 @@ def train_gaussian_splats(
         for name, parameter in params.items()
     }
 
-    scene_extent = float(
-        torch.linalg.vector_norm(
-            params["means"].amax(dim=0) - params["means"].amin(dim=0)
-        ).item()
-    )
-    scene_extent = max(scene_extent, 1e-3)
+    if densification_strategy == "mcmc":
+        strategy = MCMCStrategy(
+            cap_max=max_gaussians,
+            noise_lr=mcmc_noise_lr,
+            refine_start_iter=min(500, max(10, max_steps // 10)),
+            refine_stop_iter=max(1, int(max_steps * refine_stop_ratio)),
+            refine_every=100,
+            min_opacity=0.005,
+        )
+        absgrad_enabled = False
+        if opacity_reg == 0.0 or scale_reg == 0.0:
+            logger.warning(
+                "MCMC densification is most effective with non-zero opacity "
+                "and scale regularization (currently opacity={}, scale={})",
+                opacity_reg,
+                scale_reg,
+            )
+    else:
+        strategy = DefaultStrategy(
+            grow_grad2d=absgrad_grow_grad2d,
+            prune_opa=0.005,
+            refine_start_iter=min(500, max(10, max_steps // 10)),
+            refine_stop_iter=max(1, int(max_steps * refine_stop_ratio)),
+            refine_every=100,
+            reset_every=max(100, min(3000, max_steps // 2)),
+            pause_refine_after_reset=min(max(100, len(training_views)), 1000),
+            absgrad=True,
+        )
+        absgrad_enabled = True
 
-    strategy = DefaultStrategy(
-        grow_grad2d=absgrad_grow_grad2d,
-        prune_opa=0.005,
-        refine_start_iter=min(500, max(10, max_steps // 10)),
-        refine_stop_iter=max(1, int(max_steps * refine_stop_ratio)),
-        refine_every=100,
-        reset_every=max(100, min(3000, max_steps // 2)),
-        pause_refine_after_reset=min(max(100, len(training_views)), 1000),
-        absgrad=True,
-    )
     strategy.check_sanity(params, optimizers)
-    strategy_state = strategy.initialize_state(scene_scale=scene_extent)
+    strategy_state = (
+        strategy.initialize_state()
+        if isinstance(strategy, MCMCStrategy)
+        else strategy.initialize_state(scene_scale=scene_scale)
+    )
+
+    means_scheduler = torch.optim.lr_scheduler.ExponentialLR(
+        optimizers["means"],
+        gamma=0.01 ** (1.0 / max_steps),
+    )
+    other_schedulers = {
+        name: torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer,
+            T_max=max_steps,
+            eta_min=0.0,
+        )
+        for name, optimizer in optimizers.items()
+        if name != "means"
+    }
 
     logger.info(
-        "Starting gsplat training: {} images, {} PCA-initialized Gaussians, {} steps, image max {}, max SH degree {}, degree interval {}, AbsGrad threshold {}",
+        "Starting gsplat training: {} images, {} PCA-initialized Gaussians, {} steps, image max {}, scene scale {:.5f}, means LR {:.6g}, strategy {}, max SH degree {}, degree interval {}, AbsGrad threshold {}",
         len(training_views),
         len(means),
         max_steps,
         max_image_size,
+        scene_scale,
+        learning_rates["means"],
+        densification_strategy,
         max_sh_degree,
         sh_degree_interval,
-        absgrad_grow_grad2d,
+        absgrad_grow_grad2d if absgrad_enabled else 0.0,
     )
 
     resolution_stages = sorted(
